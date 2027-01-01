@@ -59,7 +59,7 @@ The system has three flows: setup, live play and measurement.
 **Setup (menu)**
 
 1. The app starts without arguments and shows the menu with the saved choices as defaults.
-2. You choose input and output device, key (fixed or `auto`), sound, rhythm pattern and which level features are on.
+2. On the settings page (Inställningar) you choose input and output device, key (fixed or `auto`), sound, rhythm pattern and which level features are on.
 3. The app checks the microphone permission and the output device (warns about speakers), saves the choices and starts live mode.
 
 **Live play**
@@ -182,6 +182,13 @@ The owner's feedback from playing live after E7 (Nov 5, 2026).
 - [ ] **E8-4 Import an audio clip**: an audio file is imported and run through the chain with the features chosen for the run, then heard and saved.
   - Done when: common WAV formats are imported and unsupported ones give a Swedish error; switching a feature off changes only that feature in the result; the result equals `accompany` with the same settings; the result can be heard and saved among the recordings.
 
+### E9 Menu
+
+The owner's feedback after E8 (Nov 12, 2026).
+
+- [ ] **E9-1 Menu with a settings page and submenus**: a short main menu with the actions, and the settings grouped into submenus on a page of their own.
+  - Done when: the main menu has at most six items and the current choices; every setting can be reached, changed and is saved as before; every submenu is left with Esc and `Tillbaka`; the warnings are still shown; the menu fits 80 columns; and the owner finds it easier to find their way in.
+
 ## Order and dependencies
 
 Verify the audio stack first, because everything else assumes that PortAudio works with low latency from .NET on macOS. The music theory discussion (E4-1) can be held in parallel with E2 and E3.
@@ -196,6 +203,7 @@ Verify the audio stack first, because everything else assumes that PortAudio wor
 | 6. Live mode | E6-1 to E6-3 | Phase 5 | The demo can be run from the menu |
 | 7. Playtest | E7-1 to E7-4 | Phase 6 | The owner's playtest feedback is in the menu and the rules: calmer chord changes, autoplay, monitoring and a more varied Free |
 | 8. Playtest 2 | E8-1 to E8-4 | Phase 7; E8-3 (E8-4) | Monitoring and recordings are free of crackle, and recordings and imported clips can be handled from the menu |
+| 9. Menu | E9-1 | Phase 8 | The menu is short, and every setting is found in a submenu |
 
 ## Measurement
 

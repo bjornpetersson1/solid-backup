@@ -4,7 +4,7 @@
 - **Labels:** `enhancement`, `E9 Menu`
 - **Phase:** 9. Menu
 - **Depends on:** none (builds on E6-2 (#20) and E8)
-- **Status:** Approved
+- **Status:** Implemented — automated acceptance criteria verified on Windows (format, build with 0 warnings, 1221 of 1259 tests passed, 1 skipped as it needs macOS, and the same 37 failing as on an untouched `develop`); the whole suite is verified by CI on the PR. Criterion 6, and Esc and Ctrl+C in a real terminal, are manual checks for the owner
 
 ## Summary
 The start menu becomes short: the actions, and one item that leads to a settings page. The settings page groups every setting into three submenus, so the actions are no longer lost among the settings.
@@ -44,12 +44,12 @@ The start menu becomes short: the actions, and one item that leads to a settings
    - Listed in `docs/manual-testing.md`, as are Esc and Ctrl+C on every page in a real terminal.
 
 ## Tasks
-- [ ] Main menu reduced to five items, with the table and the warnings.
-- [ ] Settings page and the three submenus, with a group table, Esc and `Tillbaka`.
-- [ ] Device list read again before a device choice, and the speaker check after a change, as today.
-- [ ] Importera klipp's run menu unchanged.
-- [ ] Tests: navigation, every setting, remembered choices, warnings, 80 columns.
-- [ ] README, `docs/manual-testing.md`, the requirements (phase 9 and the menu flow), and a "superseded in part" note in E6-2's spec.
+- [x] Main menu reduced to five items, with the table and the warnings.
+- [x] Settings page and the three submenus, with a group table, Esc and `Tillbaka`.
+- [x] Device list read again before a device choice, and the speaker check after a change, as today.
+- [x] Importera klipp's run menu unchanged.
+- [x] Tests: navigation, every setting, remembered choices, warnings, 80 columns.
+- [x] README, `docs/manual-testing.md`, the requirements (phase 9 and the menu flow), and a "superseded in part" note in E6-2's spec.
 
 ## Decisions
 - **Groups: In och ut / Musik / Klang och rytm** (owner's choice): the issue's grouping, but its first group `Ljud` is called `In och ut`, as `Ljud` is already the name of the sound setting (Pad, Organ, Pluck).
@@ -60,6 +60,8 @@ The start menu becomes short: the actions, and one item that leads to a settings
 - **Esc inside a setting's question is unchanged** (owner's choice): the issue asks for Esc in the submenus only.
 - **The table's row order is unchanged** (default): the main menu keeps today's order.
 - **Checks on Windows** (finding): this issue is built on a Windows machine, where 37 of the 1244 tests already fail on an untouched `develop` (Unix file modes, file locking and paths; the tests for recordings, import and unreadable files). The criterion there is that no other test fails; the whole suite must be green in CI (Ubuntu) on the PR.
+- **Three classes** (implementation): `MainMenu` keeps the actions and Ctrl+C, `SettingsMenu` is the settings page with its submenus and saving, and `MenuDevices` holds the device list and the speaker check that both show. The values in the tables come from one place per setting (`SettingPrompts.MusicText`, `SettingsMenu`).
+- **Esc is the prompts' own cancel result** (implementation): Spectre.Console's `AddCancelResult`, already in the installed version; no new dependency.
 
 ## Open Questions
 None.
