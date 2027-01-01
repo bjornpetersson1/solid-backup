@@ -13,13 +13,6 @@ public sealed class SettingsStore(string defaultsPath, string userSettingsPath)
 
     public static string BundledDefaultsPath => Path.Combine(AppContext.BaseDirectory, "appsettings.json");
 
-    public static string DefaultUserSettingsPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-        "Library",
-        "Application Support",
-        "solid-backup",
-        "usersettings.json");
-
     public SettingsLoadResult Load()
     {
         (JsonObject settingsJson, AppSettings defaults) = LoadDefaults();

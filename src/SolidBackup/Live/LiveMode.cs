@@ -32,7 +32,7 @@ public sealed class LiveMode
     public LiveMode(IAudioDevices devices, AppSettings settings, double? chainDelayMs, SessionRecorder? recorder = null, bool outputSafe = false)
     {
         _devices = devices;
-        _chain = new LiveChain(new Accompanist(settings), recorder, InputMonitor.FromSettings(settings, outputSafe));
+        _chain = new LiveChain(new Accompanist(settings), recorder, InputMonitor.FromSettings(settings, outputSafe, devices.BurstMs));
         _chainDelayMs = chainDelayMs;
         _bufferMs = settings.BufferSize * 1000.0 / settings.SampleRate;
         _settings = settings;
@@ -61,6 +61,7 @@ public sealed class LiveMode
     public void Start()
     {
         AudioStreams.Start(_devices.Input, _chain, _devices.Output, _chain);
+        _chain.ExpectBursts(_devices.BurstMs);
     }
 
     /// <summary>

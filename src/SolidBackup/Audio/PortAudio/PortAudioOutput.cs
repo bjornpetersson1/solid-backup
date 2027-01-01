@@ -12,7 +12,7 @@ namespace SolidBackup.Audio.PortAudio;
 /// stream's callback, or a renderer fills each buffer in the callback; the mono signal is
 /// played on every channel.
 /// </summary>
-public sealed class PortAudioOutput(AudioDeviceInfo device, int sampleRate, int bufferSize) : IAudioOutput
+public sealed class PortAudioOutput(AudioDeviceInfo device, AudioHost host, int sampleRate, int bufferSize) : IAudioOutput
 {
     public const string DeviceName = "Ljudutgången";
 
@@ -20,6 +20,7 @@ public sealed class PortAudioOutput(AudioDeviceInfo device, int sampleRate, int 
 
     private readonly HandOverBuffer _handOver = new(sampleRate, bufferSize);
     private readonly float[] _mono = new float[bufferSize];
+    private readonly StallCounter? _stalls = PortAudioStreams.Stalls(host, sampleRate);
     private PaStream? _stream;
     private IAudioRenderer? _renderer;
     private long _underflows;
@@ -28,7 +29,7 @@ public sealed class PortAudioOutput(AudioDeviceInfo device, int sampleRate, int 
 
     public int BufferSize => bufferSize;
 
-    public long OutputUnderflows => Interlocked.Read(ref _underflows);
+    public long OutputUnderflows => Interlocked.Read(ref _underflows) + (_stalls?.Stalls ?? 0);
 
     public long HandOverUnderruns => _handOver.Underruns;
 
@@ -38,6 +39,9 @@ public sealed class PortAudioOutput(AudioDeviceInfo device, int sampleRate, int 
 
     /// <summary>The output latency PortAudio reports for the open stream, in milliseconds; zero before it starts.</summary>
     public double LatencyMs { get; private set; }
+
+    /// <summary>Whether the device had to be shared with other programs, so its latency is higher; known once it has started.</summary>
+    public bool FellBackToShared { get; private set; }
 
     /// <param name="renderer">Fills each buffer; without one, the buffers written through the hand-over are played.</param>
     public void Start(IAudioRenderer? renderer = null)
@@ -49,9 +53,12 @@ public sealed class PortAudioOutput(AudioDeviceInfo device, int sampleRate, int 
 
         _renderer = renderer ?? _handOver;
         _handOver.Reset();
-        _stream = PortAudioStreams.Open(
-            null, PortAudioStreams.Parameters(device, AudioDirection.Output, _channels), sampleRate, bufferSize, OnAudio, DeviceName);
+        (_stream, FellBackToShared) = StreamModes.Open(
+            host,
+            lowLatency: true,
+            mode => PortAudioStreams.Open(device, AudioDirection.Output, _channels, mode, sampleRate, bufferSize, OnAudio, DeviceName));
         LatencyMs = PortAudioStreamInfo.Latency(_stream).OutputMs;
+        _stalls?.DeviceHolds(LatencyMs / 1000);
     }
 
     public void Write(ReadOnlySpan<float> samples)
@@ -61,6 +68,7 @@ public sealed class PortAudioOutput(AudioDeviceInfo device, int sampleRate, int 
 
     public void Stop()
     {
+        _stalls?.End();
         PortAudioStreams.Close(ref _stream, DeviceName);
     }
 
@@ -76,6 +84,8 @@ public sealed class PortAudioOutput(AudioDeviceInfo device, int sampleRate, int 
         {
             Interlocked.Increment(ref _underflows);
         }
+
+        _stalls?.OnBuffer((int)frameCount);
 
         // PortAudio asks for bufferSize frames, as the stream was opened with; anything beyond that is silence.
         Span<float> interleaved = new((void*)output, (int)frameCount * _channels);

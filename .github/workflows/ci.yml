@@ -17,6 +17,20 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet restore
-      - run: dotnet format --verify-no-changes --no-restore
+      - run: dotnet format SolidBackup.sln --verify-no-changes --no-restore
       - run: dotnet build -warnaserror --no-restore
       - run: dotnet test --no-build
+      - run: dotnet run -- --version
+
+  build-and-test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore
+      - run: dotnet format SolidBackup.sln --verify-no-changes --no-restore
+      - run: dotnet build -warnaserror --no-restore
+      - run: dotnet test --no-build
+      - run: dotnet run -- --version

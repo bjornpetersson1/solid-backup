@@ -5,6 +5,8 @@ using SolidBackup.Tests.Audio;
 
 namespace SolidBackup.Tests.Recording;
 
+/// <summary>In the timing collection, as its recorders write from a background thread that must keep up in real time.</summary>
+[Collection(TimingCollection.Name)]
 public class SessionRecorderTests
 {
     private const int SampleRate = 48_000;

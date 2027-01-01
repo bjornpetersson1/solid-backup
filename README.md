@@ -1,44 +1,46 @@
 # solid-backup
 
-An experimental .NET console app for macOS. It listens to a single melody line from a microphone, detects its pitch and level, and plays chords in response through its own synthesizer. The requirements are in `Constitution/Requirements-and-goal.md`.
+An experimental .NET console app for macOS and Windows. It listens to a single melody line from a microphone, detects its pitch and level, and plays chords in response through its own synthesizer. The requirements are in `Constitution/Requirements-and-goal.md`.
 
-The app has its command line and its settings (E1); the audio layer, with pass-through and device listing (E2); the analysis, measured on a test corpus (E3); the harmony (E4); the synthesizer, level features, recording and rhythm patterns (E5); live mode (E6): the live pipeline with `--live`, the start menu and the live dashboard; the playtest changes (E7): the chord change rate and sensitivity, autoplay through silence, input monitoring, and Free with three-tone chords; and the second playtest (E8): monitoring and recordings without crackle, listening to, renaming and deleting recordings in the menu, and importing an audio clip to accompany; and a shorter menu (E9), with the settings on a page of their own.
+The app has its command line and its settings (E1); the audio layer, with pass-through and device listing (E2); the analysis, measured on a test corpus (E3); the harmony (E4); the synthesizer, level features, recording and rhythm patterns (E5); live mode (E6): the live pipeline with `--live`, the start menu and the live dashboard; the playtest changes (E7): the chord change rate and sensitivity, autoplay through silence, input monitoring, and Free with three-tone chords; and the second playtest (E8): monitoring and recordings without crackle, listening to, renaming and deleting recordings in the menu, and importing an audio clip to accompany; and a shorter menu (E9), with the settings on a page of their own; and Windows beside macOS (E10).
 
 ## Requirements
 
-- macOS
-- .NET 8 SDK 8.0.402 or a later 8.0.4xx patch (pinned in `global.json`)
+- macOS, or Windows 10 or 11 on x64. The app finds out which at start and uses the right parts for it; there is nothing to choose. Elsewhere only `--help`, `--version` and the commands that just read and write files work.
+- The .NET SDK, 8.0.402 or later. With a newer major version than 8, the .NET 8 runtime is needed too.
 
 ## Build and test
 
 From the repo root, the same checks as CI:
 
 ```bash
-dotnet format --verify-no-changes && dotnet build -warnaserror && dotnet test
+dotnet format SolidBackup.sln --verify-no-changes && dotnet build -warnaserror && dotnet test
 ```
+
+`dotnet format` needs the solution's name, as `SolidBackup.csproj` lies beside it in the root. That project is only there so that `dotnet run` finds the app.
 
 Tests need no audio hardware and no network.
 
 ## Run
 
 ```bash
-dotnet run --project src/SolidBackup              # the menu: choose, then "Starta live"
-dotnet run --project src/SolidBackup -- --help    # help
-dotnet run --project src/SolidBackup -- --version # version
-dotnet run --project src/SolidBackup -- --live        # live mode: chords to what you sing
-dotnet run --project src/SolidBackup -- --live --style Pop --sound Organ --pattern Held --record
-dotnet run --project src/SolidBackup -- --passthrough # play the microphone in the output
-dotnet run --project src/SolidBackup -- --devices     # list the audio devices
-dotnet run --project src/SolidBackup -- --passthrough --input "USB Audio" --output "Externa hörlurar"
-dotnet run --project src/SolidBackup -- --passthrough --record  # and record it to recordings/
-dotnet run --project src/SolidBackup -- --harmonize corpus/recordings/singing.wav --style Campfire --key G
-dotnet run --project src/SolidBackup -- --render chords.wav --sound Organ --chords "C Am F G7" --chord-ms 800
-dotnet run --project src/SolidBackup -- --play --pattern Arpeggio --bpm 100 --time-signature 3/4
-dotnet run --project src/SolidBackup -- --play --sound Pluck --output "Externa hörlurar"
-dotnet run --project src/SolidBackup -- --accompany corpus/recordings/singing.wav --render sung.wav --features gate,dynamics
+dotnet run              # the menu: choose, then "Starta live"
+dotnet run -- --help    # help
+dotnet run -- --version # version
+dotnet run -- --live        # live mode: chords to what you sing
+dotnet run -- --live --style Pop --sound Organ --pattern Held --record
+dotnet run -- --passthrough # play the microphone in the output
+dotnet run -- --devices     # list the audio devices
+dotnet run -- --passthrough --input "USB Audio" --output "Externa hörlurar"
+dotnet run -- --passthrough --record  # and record it to recordings/
+dotnet run -- --harmonize corpus/recordings/singing.wav --style Campfire --key G
+dotnet run -- --render chords.wav --sound Organ --chords "C Am F G7" --chord-ms 800
+dotnet run -- --play --pattern Arpeggio --bpm 100 --time-signature 3/4
+dotnet run -- --play --sound Pluck --output "Externa hörlurar"
+dotnet run -- --accompany corpus/recordings/singing.wav --render sung.wav --features gate,dynamics
 ```
 
-`--passthrough` plays the chosen input in the chosen output until you press `q`, `Esc` or Ctrl+C, then prints the dropout counts. Use headphones: there is no echo cancellation, and the app warns when the output is the built-in speakers. If the terminal app has no microphone access, it stops with instructions instead of starting (System Settings → Privacy & Security → Microphone). On first use macOS asks for access; answer the dialog, and run again if the audio does not start.
+`--passthrough` plays the chosen input in the chosen output until you press `q`, `Esc` or Ctrl+C, then prints the dropout counts. Use headphones: there is no echo cancellation, and the app warns when the output is the built-in speakers. If the terminal app has no microphone access, it stops with instructions instead of starting (on macOS System Settings → Privacy & Security → Microphone, per terminal app; on Windows Settings → Privacy & security → Microphone, for the computer, for apps and for desktop apps). On first use macOS asks for access; answer the dialog, and run again if the audio does not start.
 
 `--live` is live mode: the input runs through pitch, level, gate and onsets, the level features that are on and the harmony on the input stream's thread, and the rhythm pattern and the synthesizer play the chords on the output stream's thread, until `q`, `Esc` or Ctrl+C. Only the latest decision crosses from one stream to the other, so input jitter and clock drift can delay a chord by a buffer but never cut the sound, and the pattern's grid counts the output's samples. It runs the same microphone and speaker checks as `--passthrough`. `--input`, `--output`, `--style`, `--key`, `--mode`, `--sound`, `--features`, `--pattern`, `--bpm`, `--time-signature` and `--record` work as with `--passthrough` and `--accompany`, for that run only. While it plays, the **dashboard** is redrawn in place about five times a second. It is one panel with these rows: the note and cents, the chord, the key (marked `(auto)` when estimated), a level meter from −60 to 0 dBFS with the gate threshold marked `│` and whether the gate is open, the style, sound and rhythm, the chord change rate and sensitivity (Byten), autoplay on or off (Autospel), monitoring with its level and, while it runs, how often the monitored input was interrupted (`avbrott`), off, or off because the output is not safe (Medhörning), each level feature on (✓) or off (✗), the latency (total, marked against `LatencyTargetMs`, and its parts) and the dropouts, with the recording's length and dropped buffers when recording. It also shows the speaker warning when the output is the built-in speakers, and, above the panel, a note when monitoring is on but the output is not safe for it; the output is checked again twice a second while live mode monitors. It fits 120 columns with the widest values and 80 columns with ordinary ones. It only reads snapshots, so it cannot hold up the audio. At the end live mode prints the dropouts and the latency parts.
 
@@ -113,6 +115,28 @@ dotnet run --project spikes/PortAudioSpike -- stability <frames> <seconds> [--se
 
 **Not verified here:** Apple Silicon (`osx-arm64`), iTerm and Terminal permission behaviour, a denied permission, and the acoustic end-to-end latency. These are manual checks for the owner.
 
+## Audio on Windows (E10-1 findings)
+
+**Audio system.** PortAudio lists every device once per Windows audio system (MME, DirectSound, WASAPI, WDM-KS). The app uses WASAPI's only, with WASAPI's own defaults.
+
+**Modes.** `--live` and `--passthrough` open each device in WASAPI's exclusive mode: other programs are silent on it meanwhile. If that fails (another program has the device, Windows does not allow it, or the device lacks the sample rate), the device is shared instead, the app says so, and the latency is higher. Recordings and `--play` always share the device.
+
+**Latency**, as PortAudio reports it, on a laptop with Windows 11 (build 26300), the built-in microphone array and speakers, at 64 frames:
+
+| Mode | Input (ms) | Output (ms) | With the chain (34) and the hand-over (1.3) |
+| --- | --- | --- | --- |
+| Exclusive, 48 kHz | 3.3 | 4.3 | 43 |
+| Shared, 48 kHz | 22.0 | 22.0 | 79 |
+| Shared, 44.1 kHz (converted by Windows) | 22.1 | 23.5 | 81 |
+
+**Dropouts.** PortAudio never reports overflows or underflows for WASAPI, not even when a callback stalls for 150 ms. The app therefore counts them itself from the callbacks' times: a stream that stays behind the clock has lost audio, and an output whose callback comes later than the device has sound for has run dry. Several within about half a second count as one.
+
+**Monitoring.** Windows hands over sound a period at a time, the device's own in exclusive mode (3 ms on the laptop above) and 10 ms in shared, so the monitored input waits two or three periods longer than on macOS.
+
+**Speakers and headphones.** An output on the computer's own audio counts as the built-in speakers unless Windows says it is headphones, a headset or digital. On the laptop above the headphone jack is a device of its own. Where Windows shows the jack and the speakers as one device, monitoring stays off, as the app cannot tell which is playing.
+
+**Not verified here:** headphones in use, a USB or Bluetooth device, a microphone blocked by Windows, and how it sounds. These are manual checks for the owner.
+
 ## Test corpus
 
 The pitch, level and onset targets are measured on the corpus in `corpus/`: generated tones built in code and recordings with reference files. See [`corpus/README.md`](corpus/README.md) for its contents, formats, how to record and label a clip, the scoring rules, and how to measure the pitch, level, gate and onset analysis (`dotnet run --project tools/SolidBackup.CorpusTool -c Release -- report`).
@@ -164,4 +188,4 @@ Defaults are in `src/SolidBackup/appsettings.json`:
 | `RecordingFolder` | `recordings` | Where `--record` puts its WAV files: a folder relative to the current directory, or an absolute path; created if missing |
 | `RecordOn` | `false` | Whether live mode records the session; the menu's Inspelning choice. `--live --record` records for one run also when it is off |
 
-The menu's choices are saved to `~/Library/Application Support/solid-backup/usersettings.json`, which only holds the settings that differ from the defaults. A missing or invalid user settings file is ignored with a message, and the defaults are used.
+The menu's choices are saved to `~/Library/Application Support/solid-backup/usersettings.json` on macOS and `%APPDATA%\solid-backup\usersettings.json` on Windows, which only holds the settings that differ from the defaults. A missing or invalid user settings file is ignored with a message, and the defaults are used.

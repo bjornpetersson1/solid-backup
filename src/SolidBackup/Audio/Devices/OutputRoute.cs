@@ -1,6 +1,6 @@
 namespace SolidBackup.Audio.Devices;
 
-/// <summary>Where an output device plays: CoreAudio's transport type and current data source, as four-character codes.</summary>
+/// <summary>Where an output device plays: its transport type and current data source, as CoreAudio's four-character codes; on Windows the transport of an external output is its bus.</summary>
 public sealed record OutputRoute(string TransportType, string? DataSource)
 {
     public const string BuiltInTransport = "bltn";

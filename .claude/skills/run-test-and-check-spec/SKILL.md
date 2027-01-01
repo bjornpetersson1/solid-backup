@@ -19,7 +19,7 @@ From the repo root, in the background, reading the output file (do not pipe thro
 ```bash
 set -e
 echo "== restore =="; dotnet restore
-echo "== format =="; dotnet format --verify-no-changes --no-restore
+echo "== format =="; dotnet format SolidBackup.sln --verify-no-changes --no-restore
 echo "== build =="; dotnet build -warnaserror --no-restore
 echo "== test =="; dotnet test --no-build
 echo "ALL GREEN"

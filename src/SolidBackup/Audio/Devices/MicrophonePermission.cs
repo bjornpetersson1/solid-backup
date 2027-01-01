@@ -1,6 +1,6 @@
 namespace SolidBackup.Audio.Devices;
 
-/// <summary>macOS's microphone authorisation status; the values match AVAuthorizationStatus.</summary>
+/// <summary>The microphone access the operating system gives; the values match macOS's AVAuthorizationStatus.</summary>
 public enum MicrophonePermission
 {
     NotDetermined = 0,

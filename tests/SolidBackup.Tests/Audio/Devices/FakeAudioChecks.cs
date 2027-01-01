@@ -25,6 +25,6 @@ internal static class TestPreflight
     public static AudioPreflight Create(
         MicrophonePermission permission = MicrophonePermission.Authorized, IOutputRouteSource? routes = null)
     {
-        return new AudioPreflight(new FakePermission(permission), routes ?? new FakeRoutes(HeadphoneJack), "Terminal");
+        return new AudioPreflight(new FakePermission(permission), routes ?? new FakeRoutes(HeadphoneJack), MicrophoneTexts.ForMacOS("Terminal"));
     }
 }

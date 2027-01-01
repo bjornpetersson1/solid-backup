@@ -30,6 +30,10 @@ internal sealed class FakeDevices : IAudioDevices
 
     public string OutputDeviceName => "Externa hörlurar";
 
+    public double BurstMs => 0;
+
+    public IReadOnlyList<string> SharedDeviceNames { get; init; } = [];
+
     AudioCounters IAudioDevices.Counters => Counters;
 
     public ReportedLatency Latency => Input.Started ? ReportedLatency : default;

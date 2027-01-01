@@ -24,6 +24,12 @@ internal sealed class AudioSession(
     private readonly Func<AppSettings, (string Path, Stream Stream)> _createRecording =
         createRecording ?? (settings => RecordingFile.Create(settings.RecordingFolder, DateTime.Now));
 
+    /// <summary>Says that a device could not be had alone, so Windows mixes it with other programs' sound.</summary>
+    public static string SharedDeviceMessage(string deviceName)
+    {
+        return $"{deviceName} kunde inte öppnas för bara den här appen, så den delas med andra program och latensen blir högre.";
+    }
+
     /// <summary>
     /// Runs the activity <paramref name="createActivity"/> makes on the devices the settings name; it is made after the
     /// microphone check and before anything opens. The exit code is 0 when it ran and the recording, if any, was written.
@@ -108,6 +114,11 @@ internal sealed class AudioSession(
         bool recorded = true;
         try
         {
+            foreach (string device in start.Devices.SharedDeviceNames)
+            {
+                ConsoleMessages.Warning(console, SharedDeviceMessage(device));
+            }
+
             activity.WaitForStop(console, interrupt);
         }
         finally
