@@ -9,9 +9,9 @@ using Spectre.Console;
 namespace SolidBackup.Cli;
 
 /// <summary>
-/// The menu's questions about a setting, each starting on the current value (E6-2), shared by the main menu and the
-/// run menu of an imported clip (E8-4). Both menus offer the "music" settings; monitoring and recording are about live
-/// mode, so only the main menu asks about them.
+/// The menu's questions about a setting, each starting on the current value (E6-2), shared by the settings page
+/// (E9-1) and the run menu of an imported clip (E8-4). Both offer the "music" settings; monitoring and recording are about
+/// live mode, so only the settings page asks about them.
 /// </summary>
 public sealed class SettingPrompts(IAnsiConsole console)
 {
@@ -31,16 +31,29 @@ public sealed class SettingPrompts(IAnsiConsole console)
 
     public static string BpmRangeMessage => $"Ange ett tempo mellan {RhythmSettings.MinBpm} och {RhythmSettings.MaxBpm} BPM.";
 
-    /// <summary>One row per music setting, as the menus' tables show them.</summary>
+    /// <summary>One row per music setting, as the import's run menu shows them.</summary>
     public static void AddMusicRows(Table table, AppSettings settings)
     {
-        table.AddRow(KeyChoice, Markup.Escape(SettingTexts.Key(settings)));
-        table.AddRow(StyleChoice, Markup.Escape(SettingTexts.Style(settings)));
-        table.AddRow(SoundChoice, Markup.Escape(settings.Sound));
-        table.AddRow(RhythmChoice, Markup.Escape(SettingTexts.Rhythm(settings)));
-        table.AddRow(ChordChangesChoice, Markup.Escape(SettingTexts.ChordChanges(settings)));
-        table.AddRow(FeaturesChoice, Markup.Escape(SettingTexts.Features(settings)));
-        table.AddRow(AutoplayChoice, SettingTexts.OnOff(settings.Autoplay));
+        foreach (string choice in MusicChoices)
+        {
+            table.AddRow(choice, Markup.Escape(MusicText(choice, settings)));
+        }
+    }
+
+    /// <summary>The current value of the music setting <paramref name="choice"/>, as the menus' tables show it.</summary>
+    public static string MusicText(string choice, AppSettings settings)
+    {
+        return choice switch
+        {
+            KeyChoice => SettingTexts.Key(settings),
+            StyleChoice => SettingTexts.Style(settings),
+            SoundChoice => settings.Sound,
+            RhythmChoice => SettingTexts.Rhythm(settings),
+            ChordChangesChoice => SettingTexts.ChordChanges(settings),
+            FeaturesChoice => SettingTexts.Features(settings),
+            AutoplayChoice => SettingTexts.OnOff(settings.Autoplay),
+            _ => throw new ArgumentOutOfRangeException(nameof(choice), choice, "Not a music setting."),
+        };
     }
 
     /// <summary>Asks about the music setting <paramref name="choice"/>; any other choice leaves the settings as they are.</summary>
