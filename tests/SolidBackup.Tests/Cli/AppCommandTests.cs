@@ -2,6 +2,7 @@ using System.CommandLine;
 
 using SolidBackup.Cli;
 using SolidBackup.Configuration;
+using SolidBackup.Platforms;
 using SolidBackup.Tests.Audio.Devices;
 
 using Spectre.Console.Testing;
@@ -144,7 +145,7 @@ public class AppCommandTests
             _ => throw new InvalidOperationException("Inspelningar is not opened."),
             _ => throw new InvalidOperationException("Importera klipp is not opened."));
 
-        int exitCode = AppCommand.Run([], () => console, createMenu: _ => menu);
+        int exitCode = AppCommand.Run([], () => console, createMenu: _ => menu, platform: Platform.For(PlatformKind.MacOS));
 
         Assert.Equal(0, exitCode);
         Assert.Contains(MainMenu.Title, console.Output);
@@ -167,7 +168,7 @@ public class AppCommandTests
         StringWriter error = new();
         InvocationConfiguration configuration = new() { Output = new StringWriter(), Error = error };
 
-        int exitCode = AppCommand.Run([], () => throw new IOException("terminalen stängdes"), configuration);
+        int exitCode = AppCommand.Run([], () => throw new IOException("terminalen stängdes"), configuration, platform: Platform.For(PlatformKind.MacOS));
 
         Assert.Equal(1, exitCode);
         Assert.Equal("Ett oväntat fel inträffade: terminalen stängdes", error.ToString().Trim());
@@ -313,13 +314,61 @@ public class AppCommandTests
         Assert.Contains("gate, onsets, character, dynamics", output);
     }
 
+    [Theory]
+    [InlineData]
+    [InlineData("--live")]
+    [InlineData("--passthrough")]
+    [InlineData("--devices")]
+    [InlineData("--play")]
+    public void OnAnotherSystem_WhatUsesAudio_SaysWhichSystemsAreSupported(params string[] args)
+    {
+        (int exitCode, string output, string error) = InvokeOn(PlatformKind.Other, args);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal("solid-backup stöder bara macOS och Windows.", error.Trim());
+        Assert.Empty(output);
+    }
+
+    [Theory]
+    [InlineData("--help")]
+    [InlineData("--version")]
+    public void OnAnotherSystem_HelpAndVersion_Work(string option)
+    {
+        (int exitCode, string output, string error) = InvokeOn(PlatformKind.Other, option);
+
+        Assert.Equal(0, exitCode);
+        Assert.NotEmpty(output);
+        Assert.Empty(error);
+    }
+
+    [Fact]
+    public void OnAnotherSystem_TheFileCommands_Work()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"solid-backup-{Guid.NewGuid():N}.wav");
+        try
+        {
+            Assert.Equal(0, InvokeOn(PlatformKind.Other, "--render", path, "--chords", "C").ExitCode);
+            Assert.Equal(0, InvokeOn(PlatformKind.Other, "--harmonize", path).ExitCode);
+            Assert.Equal(0, InvokeOn(PlatformKind.Other, "--accompany", path, "--render", path).ExitCode);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static (int ExitCode, string Output, string Error) Invoke(params string[] args)
+    {
+        return InvokeOn(PlatformKind.MacOS, args);
+    }
+
+    private static (int ExitCode, string Output, string Error) InvokeOn(PlatformKind system, params string[] args)
     {
         StringWriter output = new();
         StringWriter error = new();
         InvocationConfiguration configuration = new() { Output = output, Error = error };
 
-        int exitCode = AppCommand.Run(args, () => new TestConsole(), configuration);
+        int exitCode = AppCommand.Run(args, () => new TestConsole(), configuration, platform: Platform.For(system));
 
         return (exitCode, output.ToString(), error.ToString());
     }

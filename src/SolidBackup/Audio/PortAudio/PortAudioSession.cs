@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 using PortAudioSharp;
 
 using SolidBackup.Audio.Devices;
@@ -12,6 +14,8 @@ namespace SolidBackup.Audio.PortAudio;
 /// </summary>
 public sealed class PortAudioSession : IAudioDeviceCatalog
 {
+    private const string Library = "portaudio";
+
     private int _disposed;
 
     private PortAudioSession(IReadOnlyList<AudioDeviceInfo> devices)
@@ -21,7 +25,8 @@ public sealed class PortAudioSession : IAudioDeviceCatalog
 
     public IReadOnlyList<AudioDeviceInfo> Devices { get; }
 
-    public static PortAudioSession Open()
+    /// <summary>Initialises PortAudio and reads the devices of the operating system's audio system.</summary>
+    public static PortAudioSession Open(AudioHost host)
     {
         try
         {
@@ -35,7 +40,7 @@ public sealed class PortAudioSession : IAudioDeviceCatalog
 
         try
         {
-            return new PortAudioSession(ReadDevices());
+            return new PortAudioSession(HostDevices.Choose(host, ReadHostApis(), ReadDevices()));
         }
         catch (Exception exception)
         {
@@ -54,7 +59,7 @@ public sealed class PortAudioSession : IAudioDeviceCatalog
         }
     }
 
-    private static AudioDeviceInfo[] ReadDevices()
+    private static HostedDevice[] ReadDevices()
     {
         int defaultInput = Pa.DefaultInputDevice;
         int defaultOutput = Pa.DefaultOutputDevice;
@@ -62,7 +67,7 @@ public sealed class PortAudioSession : IAudioDeviceCatalog
             .Select(index =>
             {
                 DeviceInfo info = Pa.GetDeviceInfo(index);
-                return new AudioDeviceInfo(
+                AudioDeviceInfo device = new(
                     index,
                     info.name,
                     info.maxInputChannels,
@@ -71,7 +76,37 @@ public sealed class PortAudioSession : IAudioDeviceCatalog
                     info.defaultLowOutputLatency,
                     index == defaultInput,
                     index == defaultOutput);
+                return new HostedDevice(info.hostApi, device);
             })
             .ToArray();
+    }
+
+    private static HostApi[] ReadHostApis()
+    {
+        return Enumerable.Range(0, Math.Max(0, Pa_GetHostApiCount()))
+            .Select(index =>
+            {
+                HostApiInfo info = Marshal.PtrToStructure<HostApiInfo>(Pa_GetHostApiInfo(index));
+                return new HostApi(info.Type, info.DefaultInputDevice, info.DefaultOutputDevice);
+            })
+            .ToArray();
+    }
+
+    // PortAudioSharp2 does not wrap the host APIs.
+    [DllImport(Library)]
+    private static extern int Pa_GetHostApiCount();
+
+    [DllImport(Library)]
+    private static extern IntPtr Pa_GetHostApiInfo(int hostApi);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HostApiInfo
+    {
+        public int StructVersion;
+        public int Type;
+        public IntPtr Name;
+        public int DeviceCount;
+        public int DefaultInputDevice;
+        public int DefaultOutputDevice;
     }
 }

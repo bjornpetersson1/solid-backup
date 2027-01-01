@@ -2,7 +2,7 @@
 
 Oct 30, 2026 · @Björn Petersson · Approved by the owner on Oct 30, 2026
 
-solid-backup is a .NET console app for macOS that listens to the computer's built-in microphone or a connected one and plays chords in response to the pitch and volume of what comes in. It is part accompanist (you sing, whistle or play a melody, one note at a time, and the app backs you with chords that fit) and part instrument (pitch and volume are control signals that shape which chords are played and how they sound). The sound is made by the app's own simple synthesizer. The app also measures itself: pitch accuracy and latency have numeric targets that are tested.
+solid-backup is a .NET console app for macOS and Windows that listens to the computer's built-in microphone or a connected one and plays chords in response to the pitch and volume of what comes in. It is part accompanist (you sing, whistle or play a melody, one note at a time, and the app backs you with chords that fit) and part instrument (pitch and volume are control signals that shape which chords are played and how they sound). The sound is made by the app's own simple synthesizer. The app also measures itself: pitch accuracy and latency have numeric targets that are tested.
 
 ## Goal and scope
 
@@ -44,7 +44,7 @@ The experiment should show whether a local console app can follow a single live 
 | Chord choice (music theory) | The detected note is mapped to a chord by the chosen harmony style. In the styles whose rules say so (Church, Campfire, Pop, Jazz) the chord contains the note and fits the key; Drone and Modal work as a pedal, Blues keeps the chord on blue notes, and Free has no key and chooses among all three-tone chords, moving the root at least every other change. The rules, including how the previous chord matters and how often the chord may change, are in `docs/harmony.md`. | Decided in E4-1 |
 | Tempo source | A fixed BPM (40–240) and time signature (4/4 or 3/4) chosen in the menu. The grid starts with live mode and onsets do not move it. Arpeggio and Strum use a new chord from their next step; Held changes at once. The rules are in `docs/rhythm.md`. | Decided in E5-4 |
 | Feedback | The chords are played in headphones. If the output device is the built-in speakers, the app shows a warning in the menu and on the dashboard. There is no echo cancellation. Monitoring (E7-3), when on, plays the microphone only to an output known not to be the built-in speakers, and live mode stops it for the session if the output changes to them. | None |
-| Platform | macOS on Intel and Apple Silicon. PortAudio's CoreAudio backend through `PortAudioSharp2`, which ships the native library for `osx-x64` and `osx-arm64`, so no Homebrew step. macOS asks for microphone access on behalf of the terminal app that runs the process. Verified in E2-1 on an Intel Mac; the findings are in the README ("Audio on macOS"). | Apple Silicon is a manual check (E2-1) |
+| Platform | macOS on Intel and Apple Silicon. PortAudio's CoreAudio backend through `PortAudioSharp2`, which ships the native library for `osx-x64` and `osx-arm64`, so no Homebrew step. macOS asks for microphone access on behalf of the terminal app that runs the process. Verified in E2-1 on an Intel Mac; the findings are in the README ("Audio on macOS"). Since E10-1 also Windows 10 and 11 on x64, through PortAudio's WASAPI backend ("Audio on Windows" in the README); the app detects the system itself. | Apple Silicon is a manual check (E2-1) |
 | Latency | Under 50 ms from the sound reaching the microphone until the chord is heard: input latency + analysis + output latency, where the device latencies are those PortAudio reports. Pitch detection needs about two periods of the lowest note, so the lowest supported note sets a floor: E2 (82 Hz) needs ~25 ms of audio. E2-1 found that a duplex stream across two devices adds a large hidden buffer, so input and output run as two streams with a lock-free hand-over, at 48 kHz with 64 frames by default (~53 ms reported in total). The built-in MacBook Pro microphone alone reports ~45 ms, so with it the target is missed before any analysis; meeting it needs a lower-latency microphone. The figures are in the README ("Audio on macOS"). | Measured in E2-1. In E6-1 the chain's own delay measured 34 ms (Pad; ~31 ms Organ and Pluck), and the built-in microphone with the speakers reported 89.9 ms in total; the target with a low-latency microphone and headphones is the owner's check |
 | Pitch range | E2 to C7 (82–2093 Hz) by default, configurable. Covers singing voices, whistling and most wind instruments. | Confirmed by the owner (2026-10-30); the top raised from C6 to C7 by the owner in E3-1 (2026-10-31), since whistling reaches about C7 |
 | Real time | The audio callback never allocates, locks or does I/O, so the GC and the console can never cause a dropout. Analysis and synthesis run on the audio thread or a dedicated thread with lock-free hand-over; the dashboard reads a snapshot. | None |
@@ -93,7 +93,7 @@ Eight parts (E1–E8). Each item is meant to be one issue that takes roughly hal
 - [ ] **E1-1 Repo and skeleton**: git repo with `main` and `develop`, a private GitHub repo and project board, and a .NET 8 solution with an app project and a test project.
   - Done when: `dotnet build` and `dotnet test` run from the repo root, and a GitHub Actions workflow runs them on every PR.
 - [ ] **E1-2 Claude workflow**: `CLAUDE.md`, the skills and `set-issue-status.sh` ported from BörsMönster, with the project-specific parts (repo name, board, release checks) changed for solid-backup.
-  - Done when: `/spec-from-issue` can be run on an issue in this repo, and the canonical check `dotnet format --verify-no-changes && dotnet build -warnaserror && dotnet test` is documented in `CLAUDE.md`.
+  - Done when: `/spec-from-issue` can be run on an issue in this repo, and the canonical check `dotnet format SolidBackup.sln --verify-no-changes && dotnet build -warnaserror && dotnet test` is documented in `CLAUDE.md`.
 - [ ] **E1-3 Configuration and saved settings**: defaults from `appsettings.json`, overridden by a git-ignored user settings file that the menu writes.
   - Done when: a missing or invalid user settings file falls back to the defaults with a Swedish message, and saved choices are read back on the next start.
 - [ ] **E1-4 CLI and menu skeleton**: `System.CommandLine` with `--help` and `--version`, and an empty `Spectre.Console` menu when no arguments are given.
@@ -189,6 +189,14 @@ The owner's feedback after E8 (Nov 12, 2026).
 - [ ] **E9-1 Menu with a settings page and submenus**: a short main menu with the actions, and the settings grouped into submenus on a page of their own.
   - Done when: the main menu has at most six items and the current choices; every setting can be reached, changed and is saved as before; every submenu is left with Esc and `Tillbaka`; the warnings are still shown; the menu fits 80 columns; and the owner finds it easier to find their way in.
 
+### E10 Windows
+
+The app works on both macOS and Windows.
+
+- [ ] **E10-1 Live mode on Windows**: the app detects the system and uses the right parts for it: WASAPI with low latency, the speaker check, the microphone permission and the settings folder. The tests and CI run on Windows too, and `dotnet run` in the root starts the app.
+  - Done when: live mode with Held and headphones is under 50 ms with 0 dropouts on the owner's Windows machine, or the cause is written down, and the Mac works as before.
+- [ ] **E10-2 Import audio clips on Windows**: M4A, AAC, MP3 and WAV at other rates are converted with Windows's own decoder.
+
 ## Order and dependencies
 
 Verify the audio stack first, because everything else assumes that PortAudio works with low latency from .NET on macOS. The music theory discussion (E4-1) can be held in parallel with E2 and E3.
@@ -204,6 +212,7 @@ Verify the audio stack first, because everything else assumes that PortAudio wor
 | 7. Playtest | E7-1 to E7-4 | Phase 6 | The owner's playtest feedback is in the menu and the rules: calmer chord changes, autoplay, monitoring and a more varied Free |
 | 8. Playtest 2 | E8-1 to E8-4 | Phase 7; E8-3 (E8-4) | Monitoring and recordings are free of crackle, and recordings and imported clips can be handled from the menu |
 | 9. Menu | E9-1 | Phase 8 | The menu is short, and every setting is found in a submenu |
+| 10. Windows | E10-1, E10-2 | Phase 9 | Live mode and the import work on both systems |
 
 ## Measurement
 

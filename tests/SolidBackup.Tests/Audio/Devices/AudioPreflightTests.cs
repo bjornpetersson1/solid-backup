@@ -9,7 +9,7 @@ public class AudioPreflightTests
     [InlineData(MicrophonePermission.Restricted)]
     public void CheckMicrophone_WhenBlocked_ExplainsHowToGrantAccess(MicrophonePermission status)
     {
-        AudioPreflight preflight = new(new FakePermission(status), new FakeRoutes(), "iTerm");
+        AudioPreflight preflight = new(new FakePermission(status), new FakeRoutes(), MicrophoneTexts.ForMacOS("iTerm"));
 
         Assert.Equal(
             "iTerm har inte tillgång till mikrofonen. Öppna Systeminställningar → Integritet och säkerhet → Mikrofon, "
@@ -33,13 +33,27 @@ public class AudioPreflightTests
     {
         AudioPreflight preflight = TestPreflight.Create(MicrophonePermission.NotDetermined);
 
-        Assert.Equal(new MicrophoneCheck(false, AudioPreflight.FirstUseNotice), preflight.CheckMicrophone());
+        Assert.Equal(new MicrophoneCheck(false, MicrophoneTexts.MacOSFirstUse), preflight.CheckMicrophone());
+    }
+
+    [Fact]
+    public void CheckMicrophone_WhenWindowsBlocks_ExplainsWindowsSettings()
+    {
+        AudioPreflight preflight = new(new FakePermission(MicrophonePermission.Denied), new FakeRoutes(), MicrophoneTexts.Windows);
+
+        MicrophoneCheck check = preflight.CheckMicrophone();
+
+        Assert.True(check.Blocked);
+        Assert.Contains("Inställningar → Sekretess och säkerhet → Mikrofon", check.Message);
+        Assert.Contains("skrivbordsappar", check.Message);
+        Assert.DoesNotContain("macOS", check.Message);
+        Assert.DoesNotContain("terminal", check.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
     public void CheckMicrophone_UnknownTerminal_StartsTheSentenceWithACapital()
     {
-        AudioPreflight preflight = new(new FakePermission(MicrophonePermission.Denied), new FakeRoutes(), AudioPreflight.UnknownTerminal);
+        AudioPreflight preflight = new(new FakePermission(MicrophonePermission.Denied), new FakeRoutes(), MicrophoneTexts.ForMacOS(MicrophoneTexts.UnknownTerminal));
 
         string? message = preflight.CheckMicrophone().Message;
 
@@ -55,7 +69,7 @@ public class AudioPreflightTests
     [InlineData(null, "terminalappen")]
     public void TerminalName_NamesKnownTerminals(string? termProgram, string expected)
     {
-        Assert.Equal(expected, AudioPreflight.TerminalName(termProgram));
+        Assert.Equal(expected, MicrophoneTexts.TerminalName(termProgram));
     }
 
     [Theory]

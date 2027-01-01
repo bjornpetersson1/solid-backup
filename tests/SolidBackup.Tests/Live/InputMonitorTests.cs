@@ -122,6 +122,59 @@ public class InputMonitorTests
         Assert.Equal(monitor.Overflows, monitor.Interruptions);
     }
 
+    [Theory]
+    [InlineData(10, 0, 0)]
+    [InlineData(10, 0, 20e-6)]
+    [InlineData(10, 0.3, 0)]
+    [InlineData(10, 0.3, -100e-6)]
+    [InlineData(10, 2, 50e-6)]
+    [InlineData(3, 0, 0)]
+    [InlineData(3, 0.3, 100e-6)]
+    [InlineData(3, 0.3, -20e-6)]
+    public void Bursts_AsWindowsGives_LeaveNoGaps_WhenLateAndOnDriftingClocks(double burstMs, double jitterMs, double drift)
+    {
+        InputMonitor monitor = new(bufferSize: 64, levelPercent: 100, sampleRate: 48000, burstMs: 10);
+        monitor.ExpectBursts(burstMs);
+        float[] input = [.. Enumerable.Repeat(0.4f, 64)];
+        float[] output = new float[64];
+
+        foreach (bool isInput in Periods(seconds: 600, burstMs, jitterMs, drift))
+        {
+            if (isInput)
+            {
+                monitor.Write(input);
+            }
+            else
+            {
+                monitor.MixInto(output);
+            }
+        }
+
+        Assert.Equal(0, monitor.Interruptions);
+    }
+
+    // The callbacks in order, true for the input's: each side gets the whole buffers of a period at once, a random
+    // time late, with the input's clock off by the drift. The two sides' periods start together, so they slide past.
+    private static IEnumerable<bool> Periods(double seconds, double periodMs, double jitterMs, double drift)
+    {
+        Random random = new(1);
+        int periodFrames = (int)(periodMs * 48);
+
+        // A few more than fit, so the side with the faster clock does not end before the other.
+        int periods = (int)(seconds * 1000 / periodMs * 1.01);
+        return Side(isInput: true, periodMs * (1 + drift))
+            .Concat(Side(isInput: false, periodMs))
+            .Where(burst => burst.TimeMs < seconds * 1000)
+            .OrderBy(burst => burst.TimeMs)
+            .SelectMany(burst => Enumerable.Repeat(burst.IsInput, burst.Buffers));
+
+        List<(double TimeMs, bool IsInput, int Buffers)> Side(bool isInput, double stepMs)
+        {
+            return [.. Enumerable.Range(1, periods).Select(period =>
+                ((period * stepMs) + (random.NextDouble() * jitterMs), isInput, (period * periodFrames / 64) - ((period - 1) * periodFrames / 64)))];
+        }
+    }
+
     [Fact]
     public void FadingOut_RampsTheInputToSilenceOverTheBuffer()
     {

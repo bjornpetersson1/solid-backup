@@ -4,7 +4,7 @@
 - **Labels:** `E10 Windows`
 - **Phase:** 10. Windows
 - **Depends on:** E9-1 (#93)
-- **Status:** Approved
+- **Status:** Implemented — criteria 1–11 verified (format, build with 0 warnings, 1315 tests passed on Windows, 1 skipped as it needs macOS's `afconvert`); 12 and 13 are manual checks for the owner
 
 ## Summary
 Live mode works on Windows as well as on macOS: the right devices with low latency, the speaker check and monitoring, a test suite that is green on both, and one short start command.
@@ -70,27 +70,36 @@ Live mode works on Windows as well as on macOS: the right devices with low laten
     - Both are listed in `docs/manual-testing.md`, E10.
 
 ## Tasks
-- [ ] One place that chooses the parts for the system, and the message on unsupported systems.
-- [ ] WASAPI devices only on Windows; exclusive mode with a fallback to shared.
-- [ ] Output route and microphone permission from Windows; permission texts per system.
-- [ ] Settings path per system.
-- [ ] A run project in the repo root, and `global.json` that accepts newer SDKs.
-- [ ] The failing tests made to work on Windows; new tests for the above.
-- [ ] A Windows job in CI.
-- [ ] README, `docs/manual-testing.md`, the requirements, `CLAUDE.md` and the skills: both systems, the short command, the format command and the measured latencies.
+- [x] One place that chooses the parts for the system, and the message on unsupported systems.
+- [x] WASAPI devices only on Windows; exclusive mode with a fallback to shared.
+- [x] Output route and microphone permission from Windows; permission texts per system.
+- [x] Settings path per system.
+- [x] A run project in the repo root, and `global.json` that accepts newer SDKs.
+- [x] The failing tests made to work on Windows; new tests for the above.
+- [x] A Windows job in CI.
+- [x] README, `docs/manual-testing.md`, the requirements, `CLAUDE.md` and the skills: both systems, the short command, the format command and the measured latencies.
 
 ## Decisions
 - **Exclusive mode, falling back to shared** (owner's choice): measured on the owner's Windows 11 machine at 48 kHz and 64 frames, PortAudio reports 22 ms in + 22 ms out in shared mode and 3.3 + 4.3 ms in exclusive. With the chain's delay of about 34 ms, only exclusive can meet 50 ms. Other programs are silent on the device meanwhile.
 - **No setting for the mode** (owner's choice).
 - **Shared mode for playback:** latency does not matter there, so other programs need not be silenced.
 - **44.1 kHz:** in both modes the machine refused 44.1 kHz on its 48 kHz devices; shared mode with Windows's own rate conversion accepted it. A device that refuses the rate in exclusive mode therefore falls back to shared.
-- **Newer SDKs allowed** (owner's choice): `global.json` rolls forward to the latest installed major version. The app still targets .NET 8, and CI still installs the SDK named in the file. Building with SDK 11 gave 0 warnings.
+- **Newer SDKs allowed** (owner's choice): `global.json` rolls forward to a later major version when no 8.0.4xx SDK is installed (`major` rather than `latestMajor`, which would have moved CI off SDK 8 too). The app still targets .NET 8, and CI still installs the SDK named in the file. Building with SDK 11 gave 0 warnings.
 - **Run project in the root, named as the solution:** MSBuild picks the solution when a project beside it has the same name, so `dotnet build` and `dotnet test` need no name, while `dotnet run` finds the project. Tried with SDK 8. `dotnet format` lacks that rule, so it gets the solution's name. Moving the solution would have made all three commands longer.
 - **Headphones in a built-in jack:** on the owner's machine Windows shows them as an endpoint of their own, with the form factor headphones. Where a driver shows one shared device, the app cannot be sure, so it fails closed as E7-3 requires.
 - **Outputs over USB, Bluetooth or HDMI are not built-in speakers:** the same rule as on macOS.
 - **Windows versions:** Windows 10 and 11 on x64, as the PortAudio package only has an x64 library. Elsewhere the existing Swedish error about PortAudio is shown.
 - **No move of old settings:** there is no settings file in the old folder on the owner's Windows machine, and Windows was not supported before.
 - **The other-system message only where audio is used:** the file-based commands need no system-specific part.
+- **The app counts dropouts itself on Windows** (found while implementing): PortAudio never reports an overflow or underflow for WASAPI, tried with a callback stalled for 150 ms, so the dashboard would always have shown 0 and criterion 12 would have said nothing. `StallCounter` counts them from the callbacks' times; macOS keeps PortAudio's own counts.
+- **Room for bursts in monitoring** (found while implementing): in shared mode the sound comes 10 ms at a time, and E8-1's jitter buffer, made for CoreAudio, left about 100 gaps a second. On Windows it keeps one to two periods more waiting (a period is 10 ms in shared mode and 3 ms in exclusive), since the two sides' periods slide past each other as the clocks drift. On macOS it is unchanged.
+- **The converter on Windows is still `afconvert` in this issue:** it is missing there, which gives the existing Swedish error. E10-2 replaces it.
+- **The microphone message describes Windows's switches instead of quoting them,** as their exact Swedish labels could not be confirmed.
+- **Folders that cannot be read or written are made with access rules in the tests on Windows,** so none of the 37 tests had to be skipped there.
+- **A stream that goes quiet counts as a dropout:** when the callbacks stop for half a second, e.g. as the device is unplugged, the dashboard shows it instead of 0.
+- **Outputs with the same name:** they count as the built-in speakers if any of them is, as the name does not tell which one plays.
+- **No background garbage collection in the test project:** such a collection counts the unused rest of a thread's allocation block as allocated (shown with a loop that allocates nothing), which now and then failed the tests for 0 bytes per callback. The tests themselves are unchanged.
+- **UTF-8 output on Windows:** its terminals start in an older code page that lacks characters such as → in the app's texts.
 
 ## Open Questions
 - None.

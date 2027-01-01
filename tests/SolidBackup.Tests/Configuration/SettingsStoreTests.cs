@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using System.Text.Json.Nodes;
 
 using SolidBackup.Configuration;
@@ -55,11 +54,10 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
-    [UnsupportedOSPlatform("windows")]
     public void Load_UnreadableUserFile_ReturnsDefaultsWithSwedishMessage()
     {
         WriteUserFile("""{ "BufferSize": 512 }""");
-        File.SetUnixFileMode(_userSettingsPath, UnixFileMode.None);
+        TestAccess.DenyReading(_userSettingsPath);
 
         SettingsLoadResult result = CreateStore().Load();
 
@@ -275,14 +273,6 @@ public sealed class SettingsStoreTests : IDisposable
         InvalidOperationException exception = Assert.Throws<InvalidOperationException>(store.Load);
 
         Assert.StartsWith($"Standardinställningarna i {defaults} har ett ogiltigt värde för {setting}: ", exception.Message);
-    }
-
-    [Fact]
-    public void DefaultUserSettingsPath_IsInApplicationSupport()
-    {
-        string expectedEnd = Path.Combine("Library", "Application Support", "solid-backup", "usersettings.json");
-
-        Assert.EndsWith(expectedEnd, SettingsStore.DefaultUserSettingsPath);
     }
 
     private SettingsStore CreateStore()

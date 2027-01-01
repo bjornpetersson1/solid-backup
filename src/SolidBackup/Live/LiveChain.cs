@@ -49,6 +49,12 @@ public sealed class LiveChain : IAudioInputHandler, IAudioRenderer
         _monitor = monitor;
     }
 
+    /// <summary>Tells the monitoring how much sound the callbacks bring at once, known once the streams have started.</summary>
+    public void ExpectBursts(double burstMs)
+    {
+        _monitor?.ExpectBursts(burstMs);
+    }
+
     public void OnBuffer(ReadOnlySpan<float> samples)
     {
         AnalysisFrame analysis = _accompanist.Analyze(samples);

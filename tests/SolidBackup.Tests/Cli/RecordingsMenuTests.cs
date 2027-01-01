@@ -9,7 +9,6 @@ using Spectre.Console.Testing;
 namespace SolidBackup.Tests.Cli;
 
 /// <summary>E8-3: the menu's Inspelningar lists, plays, renames and deletes the recordings in the recordings folder.</summary>
-[System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class RecordingsMenuTests : IDisposable
 {
     private const int SampleRate = 48_000;
@@ -27,7 +26,7 @@ public sealed class RecordingsMenuTests : IDisposable
 
     public void Dispose()
     {
-        File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        TestAccess.Restore(_folder);
         Directory.Delete(_folder, recursive: true);
     }
 
@@ -214,7 +213,7 @@ public sealed class RecordingsMenuTests : IDisposable
     public void AFolderThatCannotBeRead_IsASwedishError()
     {
         Stereo("dold", seconds: 1, written: DateTime.Now);
-        File.SetUnixFileMode(_folder, UnixFileMode.None);
+        TestAccess.DenyReading(_folder);
         TestConsole console = Console();
 
         Menu(console).Run(_settings);
@@ -271,7 +270,7 @@ public sealed class RecordingsMenuTests : IDisposable
     public void AFolderThatCannotBeWritten_GivesSwedishErrors_ForRenameAndDelete()
     {
         RecordingEntry entry = Entry(Stereo("låst", seconds: 1, written: DateTime.Now));
-        File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        TestAccess.DenyWriting(_folder);
 
         Assert.StartsWith("Inspelningen låst kunde inte byta namn", RecordingLibrary.Rename(entry, "ny"));
         Assert.StartsWith("Inspelningen låst kunde inte tas bort", RecordingLibrary.Delete(entry));

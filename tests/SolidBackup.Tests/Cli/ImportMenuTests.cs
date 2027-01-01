@@ -214,10 +214,10 @@ public sealed class ImportMenuTests : IDisposable
         }
     }
 
-    // A path as the terminal pastes a file dragged in from Finder.
+    // A path as the terminal pastes a file dragged in from Finder; a Windows path's own backslashes are escaped too.
     private static string Typed(string path)
     {
-        return path.Replace(" ", "\\ ", StringComparison.Ordinal);
+        return path.Replace("\\", "\\\\", StringComparison.Ordinal).Replace(" ", "\\ ", StringComparison.Ordinal);
     }
 
     // A console where the clip's path has been typed, then the given keys pressed.
