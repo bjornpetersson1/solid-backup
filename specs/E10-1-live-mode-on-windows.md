@@ -4,7 +4,7 @@
 - **Labels:** `E10 Windows`
 - **Phase:** 10. Windows
 - **Depends on:** E9-1 (#93)
-- **Status:** Implemented — criteria 1–11 verified (format, build with 0 warnings, 1315 tests passed on Windows, 1 skipped as it needs macOS's `afconvert`); 12 and 13 are manual checks for the owner
+- **Status:** Implemented — criteria 1–11 verified (format, build with 0 warnings, 1320 tests passed on Windows, 1 skipped as it needs macOS's `afconvert`); 12 and 13 are manual checks for the owner
 
 ## Summary
 Live mode works on Windows as well as on macOS: the right devices with low latency, the speaker check and monitoring, a test suite that is green on both, and one short start command.
@@ -92,7 +92,7 @@ Live mode works on Windows as well as on macOS: the right devices with low laten
 - **No move of old settings:** there is no settings file in the old folder on the owner's Windows machine, and Windows was not supported before.
 - **The other-system message only where audio is used:** the file-based commands need no system-specific part.
 - **The app counts dropouts itself on Windows** (found while implementing): PortAudio never reports an overflow or underflow for WASAPI, tried with a callback stalled for 150 ms, so the dashboard would always have shown 0 and criterion 12 would have said nothing. `StallCounter` counts them from the callbacks' times; macOS keeps PortAudio's own counts.
-- **Room for bursts in monitoring** (found while implementing): in shared mode the sound comes 10 ms at a time, and E8-1's jitter buffer, made for CoreAudio, left about 100 gaps a second. On Windows it keeps one to two periods more waiting (a period is 10 ms in shared mode and 3 ms in exclusive), since the two sides' periods slide past each other as the clocks drift. On macOS it is unchanged.
+- **Room for bursts in monitoring** (found while implementing): in shared mode the sound comes 10 ms at a time, and E8-1's jitter buffer, made for CoreAudio, left about 100 gaps a second. On Windows it keeps one to two periods more waiting (a period is 10 ms in shared mode; in exclusive it is the device's own, taken from the latency the streams report, about 3 to 4 ms on the owner's machine), since the two sides' periods slide past each other as the clocks drift. On macOS it is unchanged.
 - **The converter on Windows is still `afconvert` in this issue:** it is missing there, which gives the existing Swedish error. E10-2 replaces it.
 - **The microphone message describes Windows's switches instead of quoting them,** as their exact Swedish labels could not be confirmed.
 - **Folders that cannot be read or written are made with access rules in the tests on Windows,** so none of the 37 tests had to be skipped there.

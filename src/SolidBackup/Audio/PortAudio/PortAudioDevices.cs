@@ -9,10 +9,6 @@ namespace SolidBackup.Audio.PortAudio;
 /// </summary>
 public sealed class PortAudioDevices : IAudioDevices
 {
-    // Windows hands over a period at once: its mixer's in shared mode, and the device's shortest in exclusive mode.
-    private const double SharedBurstMs = 10;
-    private const double ExclusiveBurstMs = 3;
-
     private readonly PortAudioSession _session;
     private readonly AudioHost _host;
     private readonly string _inputDeviceName;
@@ -35,19 +31,7 @@ public sealed class PortAudioDevices : IAudioDevices
 
     public string OutputDeviceName { get; }
 
-    public double BurstMs
-    {
-        get
-        {
-            if (_host != AudioHost.Wasapi)
-            {
-                return 0;
-            }
-
-            bool exclusive = _input.LatencyMs > 0 && _output.LatencyMs > 0 && SharedDeviceNames.Count == 0;
-            return exclusive ? ExclusiveBurstMs : SharedBurstMs;
-        }
-    }
+    public double BurstMs => StreamModes.BurstMs(_host, Latency);
 
     public IReadOnlyList<string> SharedDeviceNames =>
         [.. new[] { (Shared: _input.FellBackToShared, Name: _inputDeviceName), (Shared: _output.FellBackToShared, Name: OutputDeviceName) }

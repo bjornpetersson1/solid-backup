@@ -16,6 +16,25 @@ public enum StreamMode
 /// <summary>Chooses the mode a stream is opened in.</summary>
 public static class StreamModes
 {
+    // The period of Windows's mixer, which hands over that much at once in shared mode.
+    private const double MixerPeriodMs = 10;
+
+    /// <summary>
+    /// The most sound the callbacks bring at once (<see cref="IAudioDevices.BurstMs"/>). On WASAPI it is a period,
+    /// which in exclusive mode is the device's own: a stream's latency is at least that. With
+    /// <paramref name="latency"/> zero, as before the streams have started, it is the mixer's.
+    /// </summary>
+    public static double BurstMs(AudioHost host, ReportedLatency latency)
+    {
+        if (host != AudioHost.Wasapi)
+        {
+            return 0;
+        }
+
+        double longest = Math.Max(latency.InputMs, latency.OutputMs);
+        return longest > 0 ? Math.Min(longest, MixerPeriodMs) : MixerPeriodMs;
+    }
+
     /// <summary>
     /// Opens with <paramref name="open"/>. On WASAPI a stream that needs low latency gets the device to itself, or is
     /// shared when that fails; <c>FellBack</c> then says so.

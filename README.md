@@ -131,7 +131,7 @@ dotnet run --project spikes/PortAudioSpike -- stability <frames> <seconds> [--se
 
 **Dropouts.** PortAudio never reports overflows or underflows for WASAPI, not even when a callback stalls for 150 ms. The app therefore counts them itself from the callbacks' times: a stream that stays behind the clock has lost audio, and an output whose callback comes later than the device has sound for has run dry. Several within about half a second count as one.
 
-**Monitoring.** Windows hands over sound a period at a time, 3 ms in exclusive mode and 10 ms in shared, so the monitored input waits two or three periods longer than on macOS.
+**Monitoring.** Windows hands over sound a period at a time, the device's own in exclusive mode (3 ms on the laptop above) and 10 ms in shared, so the monitored input waits two or three periods longer than on macOS.
 
 **Speakers and headphones.** An output on the computer's own audio counts as the built-in speakers unless Windows says it is headphones, a headset or digital. On the laptop above the headphone jack is a device of its own. Where Windows shows the jack and the speakers as one device, monitoring stays off, as the app cannot tell which is playing.
 
