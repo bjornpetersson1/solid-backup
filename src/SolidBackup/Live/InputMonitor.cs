@@ -67,7 +67,7 @@ public sealed class InputMonitor
     {
         _sampleRate = sampleRate;
         _bufferSize = bufferSize;
-        _burst = WholeBuffers(burstMs);
+        _burst = Duration.WholeBuffers(burstMs, sampleRate, bufferSize);
         _gain = levelPercent / 100f;
         _lowMargin = Duration.Samples(LowMarginMs, sampleRate);
         _targetMargin = Duration.Samples(TargetMarginMs, sampleRate);
@@ -124,7 +124,7 @@ public sealed class InputMonitor
     /// <summary>From any thread: how much sound the callbacks bring at once, at most what the monitor was made for.</summary>
     public void ExpectBursts(double burstMs)
     {
-        Volatile.Write(ref _burst, WholeBuffers(burstMs));
+        Volatile.Write(ref _burst, Duration.WholeBuffers(burstMs, _sampleRate, _bufferSize));
     }
 
     /// <summary>
@@ -189,13 +189,6 @@ public sealed class InputMonitor
         }
 
         _ring.Publish();
-    }
-
-    // A burst of seven and a half buffers comes as seven or eight.
-    private long WholeBuffers(double burstMs)
-    {
-        long samples = Duration.Samples(burstMs, _sampleRate);
-        return (samples + _bufferSize - 1) / _bufferSize * _bufferSize;
     }
 
     // Plays from the read position, fading in.

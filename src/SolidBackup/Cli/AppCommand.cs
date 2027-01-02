@@ -53,8 +53,8 @@ public static class AppCommand
     public static RootCommand Create(Func<IAnsiConsole> createConsole, Func<IAnsiConsole, MainMenu>? createMenu = null, Platform? platform = null)
     {
         Platform parts = platform ?? Platform.Current;
-        IAudioDevices OpenDevices(AppSettings settings) => PortAudioDevices.Open(settings, parts.AudioHost);
-        IAudioPlayback OpenPlayback(AppSettings settings) => PortAudioPlayback.Open(settings, parts.AudioHost);
+        Func<AppSettings, IAudioDevices> openDevices = DevicesOpener(parts);
+        Func<AppSettings, IAudioPlayback> openPlayback = PlaybackOpener(parts);
         createMenu ??= console => CreateMenu(console, parts);
         RootCommand root = new(Description);
         root.Options.OfType<HelpOption>().Single().Description = "Visa hjälp och användning.";
@@ -214,12 +214,12 @@ public static class AppCommand
                 () => WithDevices(LoadSettings(parts), parseResult.GetValue(inputOption), parseResult.GetValue(outputOption));
             if (parseResult.GetValue(renderOption) is { } renderPath)
             {
-                return new SynthCommand(createConsole(), loadSettings, OpenPlayback, CreatePreflight(parts)).Render(renderPath, sound, chords, chordMs, rhythm);
+                return new SynthCommand(createConsole(), loadSettings, openPlayback, CreatePreflight(parts)).Render(renderPath, sound, chords, chordMs, rhythm);
             }
 
             if (parseResult.GetValue(playOption))
             {
-                return new SynthCommand(createConsole(), loadSettings, OpenPlayback, CreatePreflight(parts)).Play(sound, chords, chordMs, rhythm);
+                return new SynthCommand(createConsole(), loadSettings, openPlayback, CreatePreflight(parts)).Play(sound, chords, chordMs, rhythm);
             }
 
             if (parseResult.GetValue(harmonizeOption) is { } harmonizePath)
@@ -229,7 +229,7 @@ public static class AppCommand
 
             if (parseResult.GetValue(liveOption))
             {
-                return new LiveCommand(createConsole(), loadSettings, OpenDevices, CreatePreflight(parts))
+                return new LiveCommand(createConsole(), loadSettings, openDevices, CreatePreflight(parts))
                     .Run(overrides, record: parseResult.GetValue(recordOption));
             }
 
@@ -239,7 +239,7 @@ public static class AppCommand
             }
 
             return parseResult.GetValue(passThroughOption)
-                ? new PassThroughCommand(createConsole(), loadSettings, OpenDevices, CreatePreflight(parts)).Run(record: parseResult.GetValue(recordOption))
+                ? new PassThroughCommand(createConsole(), loadSettings, openDevices, CreatePreflight(parts)).Run(record: parseResult.GetValue(recordOption))
                 : createMenu(createConsole()).Run();
         });
         return root;
@@ -305,10 +305,20 @@ public static class AppCommand
     private static MainMenu CreateMenu(IAnsiConsole console, Platform parts)
     {
         AudioPreflight preflight = CreatePreflight(parts);
-        LiveCommand live = new(console, () => LoadSettings(parts), settings => PortAudioDevices.Open(settings, parts.AudioHost), preflight, returnsToMenu: true);
-        RecordingsMenu recordings = new(console, settings => PortAudioPlayback.Open(settings, parts.AudioHost));
+        LiveCommand live = new(console, () => LoadSettings(parts), DevicesOpener(parts), preflight, returnsToMenu: true);
+        RecordingsMenu recordings = new(console, PlaybackOpener(parts));
         ImportMenu imports = new(console, parts.Converter, parts.ParseClipPath, recordings, () => DateTime.Now);
         return new MainMenu(console, CreateStore(parts), () => PortAudioSession.Open(parts.AudioHost), preflight, settings => live.Play(settings, settings.RecordOn), recordings.Run, imports.Run);
+    }
+
+    private static Func<AppSettings, IAudioDevices> DevicesOpener(Platform parts)
+    {
+        return settings => PortAudioDevices.Open(settings, parts.AudioHost);
+    }
+
+    private static Func<AppSettings, IAudioPlayback> PlaybackOpener(Platform parts)
+    {
+        return settings => PortAudioPlayback.Open(settings, parts.AudioHost);
     }
 
     private static SettingsLoadResult LoadSettings(Platform parts)
