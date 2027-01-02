@@ -100,6 +100,7 @@ Live mode works on Windows as well as on macOS: the right devices with low laten
 - **A stream that goes quiet counts as a dropout:** when the callbacks stop for half a second, e.g. as the device is unplugged, the dashboard shows it instead of 0.
 - **Outputs with the same name:** they count as the built-in speakers if any of them is, as the name does not tell which one plays.
 - **No background garbage collection in the test project:** such a collection counts the unused rest of a thread's allocation block as allocated (shown with a loop that allocates nothing), which now and then failed the tests for 0 bytes per callback. The tests themselves are unchanged.
+- **`dotnet format` is tried again in the Windows job** (found in the release check) when it says that it cannot find the dotnet CLI: its own version check has a race, which failed two of seven runs. Anything else it finds fails the job at once.
 - **UTF-8 output on Windows:** its terminals start in an older code page that lacks characters such as → in the app's texts.
 
 ## Open Questions

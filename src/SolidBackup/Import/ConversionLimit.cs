@@ -19,14 +19,16 @@ public static class ConversionLimit
     /// <exception cref="OperationCanceledException"><paramref name="cancellation"/> stopped it.</exception>
     public static void Run(Action<CancellationToken> work, TimeSpan limit, CancellationToken cancellation)
     {
-        using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        stop.CancelAfter(limit);
-        CancellationToken stopped = stop.Token;
         cancellation.ThrowIfCancellationRequested();
+        using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        CancellationToken stopped = stop.Token;
         Task task = Task.Factory.StartNew(() => work(stopped), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        Task.WaitAny([task, Task.Delay(Timeout.Infinite, stopped)], CancellationToken.None);
-        if (stopped.IsCancellationRequested && !task.IsCompletedSuccessfully)
+
+        // This thread keeps the time itself: a timer's callback can come late when the computer is busy.
+        WaitHandle.WaitAny([((IAsyncResult)task).AsyncWaitHandle, cancellation.WaitHandle], limit);
+        if (!task.IsCompleted)
         {
+            stop.Cancel();
             Task.WaitAny([task], Grace);
             cancellation.ThrowIfCancellationRequested();
             throw new ImportFailedException(Message);
