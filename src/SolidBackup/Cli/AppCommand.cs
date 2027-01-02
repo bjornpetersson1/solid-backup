@@ -307,7 +307,7 @@ public static class AppCommand
         AudioPreflight preflight = CreatePreflight(parts);
         LiveCommand live = new(console, () => LoadSettings(parts), settings => PortAudioDevices.Open(settings, parts.AudioHost), preflight, returnsToMenu: true);
         RecordingsMenu recordings = new(console, settings => PortAudioPlayback.Open(settings, parts.AudioHost));
-        ImportMenu imports = new(console, parts.Converter, recordings, () => DateTime.Now);
+        ImportMenu imports = new(console, parts.Converter, parts.ParseClipPath, recordings, () => DateTime.Now);
         return new MainMenu(console, CreateStore(parts), () => PortAudioSession.Open(parts.AudioHost), preflight, settings => live.Play(settings, settings.RecordOn), recordings.Run, imports.Run);
     }
 

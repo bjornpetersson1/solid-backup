@@ -23,7 +23,8 @@ public sealed record Platform(
     IMicrophonePermissionSource Permission,
     MicrophoneTexts MicrophoneTexts,
     string UserSettingsPath,
-    IAudioConverter Converter)
+    IAudioConverter Converter,
+    Func<string, string> ParseClipPath)
 {
     public const string UnsupportedMessage = "solid-backup stöder bara macOS och Windows.";
 
@@ -57,7 +58,8 @@ public sealed record Platform(
             new AvFoundationPermissionSource(),
             MicrophoneTexts.ForMacOS(terminalName),
             SettingsPath(Environment.SpecialFolder.UserProfile, "Library", "Application Support"),
-            new AfconvertConverter());
+            new AfconvertConverter(),
+            ClipPath.Parse);
     }
 
     private static Platform Windows()
@@ -69,7 +71,8 @@ public sealed record Platform(
             new WindowsPermissionSource(),
             MicrophoneTexts.Windows,
             SettingsPath(Environment.SpecialFolder.ApplicationData),
-            new AfconvertConverter());
+            new MediaFoundationConverter(),
+            ClipPath.ParseWindows);
     }
 
     private static string SettingsPath(Environment.SpecialFolder root, params string[] folders)

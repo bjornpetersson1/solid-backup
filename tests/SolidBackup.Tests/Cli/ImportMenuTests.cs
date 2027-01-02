@@ -4,6 +4,7 @@ using SolidBackup.Accompaniment;
 using SolidBackup.Audio;
 using SolidBackup.Cli;
 using SolidBackup.Configuration;
+using SolidBackup.Import;
 using SolidBackup.Measurement;
 using SolidBackup.Recording;
 using SolidBackup.Tests.Accompaniment;
@@ -70,6 +71,35 @@ public sealed class ImportMenuTests : IDisposable
         AssertSame(Voice, TestWav.Pcm16Channel(file, 0));
         AssertSame(AllOnChords.Value, TestWav.Pcm16Channel(file, 1));
         Assert.Contains(ImportMenu.ProgressText(1), console.Output);
+    }
+
+    [Fact]
+    public void APathAsWindowsTerminalPastesIt_IsImported()
+    {
+        string clip = Path.Combine(_folder, "Åsas 'ton' 1.wav");
+        File.Copy(_shortClip, clip);
+        TestConsole console = TestConsoles.Wide();
+        console.Input.PushTextWithEnter($"\"{clip}\"");
+        Press(console, Run);
+
+        Menu(console, parsePath: ClipPath.ParseWindows).Run(_settings);
+
+        Assert.Equal("Åsas 'ton' 1_2026-11-06_10-00-00", Assert.Single(RecordingLibrary.List(_settings.RecordingFolder)).Name);
+    }
+
+    [MediaFoundationFact]
+    public void OnWindows_AnMp3_BecomesARecordingWithTheClipLeftAndChordsRight()
+    {
+        ImportedClip clip = ClipImporter.Load(TestClips.Path("ton.mp3"), _settings.SampleRate, new MediaFoundationConverter());
+        float[] chords = AccompanyCommand.Accompany(clip.Audio.Samples, _settings, noVoice: true);
+
+        ClipRecording.Save(_settings.RecordingFolder, Now, clip, chords);
+
+        byte[] file = Saved();
+        AssertSame(clip.Audio.Samples, TestWav.Pcm16Channel(file, 0));
+        AssertSame(chords, TestWav.Pcm16Channel(file, 1));
+        Assert.Contains(clip.Audio.Samples, sample => Math.Abs(sample) > 0.1);
+        Assert.Contains(chords, sample => Math.Abs(sample) > 0.01);
     }
 
     public static TheoryData<int> Features => [.. Enumerable.Range(0, LevelFeatures.All.Count)];
@@ -214,7 +244,7 @@ public sealed class ImportMenuTests : IDisposable
         }
     }
 
-    // A path as the terminal pastes a file dragged in from Finder; a Windows path's own backslashes are escaped too.
+    // A path as macOS's terminal pastes a file dragged in from Finder; a Windows path's own backslashes are escaped too.
     private static string Typed(string path)
     {
         return path.Replace("\\", "\\\\", StringComparison.Ordinal).Replace(" ", "\\ ", StringComparison.Ordinal);
@@ -237,7 +267,7 @@ public sealed class ImportMenuTests : IDisposable
     // While it renders, the menu takes every key pressed, looking for Esc, so the keys for what comes after are pressed
     // once the result is saved (when it asks the time to name it); by default Tillbaka at "Vill du lyssna?". The
     // player takes keys too, so the playback presses Tillbaka there once it has played.
-    private ImportMenu Menu(TestConsole console, ConsoleKey[]? afterSaving = null)
+    private ImportMenu Menu(TestConsole console, ConsoleKey[]? afterSaving = null, Func<string, string>? parsePath = null)
     {
         MemoryPlayback playback = new()
         {
@@ -248,6 +278,7 @@ public sealed class ImportMenuTests : IDisposable
         return new ImportMenu(
             console,
             new FakeConverter(),
+            parsePath ?? ClipPath.Parse,
             recordings,
             () =>
             {

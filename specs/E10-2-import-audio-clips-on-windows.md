@@ -4,7 +4,7 @@
 - **Labels:** `E10 Windows`
 - **Phase:** 10. Windows
 - **Depends on:** E10-1 (#95)
-- **Status:** Approved
+- **Status:** Implemented — all criteria verified by tests (format, build with 0 warnings, 1362 tests passed on Windows, 2 skipped as they need macOS or a system without Media Foundation); Esc and Ctrl+C in a real terminal, dragging a file in, and the Mac are manual checks for the owner
 
 ## Summary
 `Importera klipp` converts M4A, AAC, MP3 and WAV at other rates on Windows, with Windows's own decoder. AIFF and CAF give a clear Swedish error there.
@@ -44,17 +44,23 @@
    - The import on the Mac, and dragging a file into the terminal on Windows, are manual checks in `docs/manual-testing.md`, E10.
 
 ## Tasks
-- [ ] A Media Foundation converter behind `IAudioConverter`, with cancellation and the time limit.
-- [ ] The formats that can be imported depend on the system; the messages follow.
-- [ ] Windows path rules.
-- [ ] Small generated test clips (a tone) in M4A, AAC and MP3.
-- [ ] Tests as above; README and `docs/manual-testing.md`.
+- [x] A Media Foundation converter behind `IAudioConverter`, with cancellation and the time limit.
+- [x] The formats that can be imported depend on the system; the messages follow.
+- [x] Windows path rules.
+- [x] Small generated test clips (a tone) in M4A, AAC and MP3.
+- [x] Tests as above; README and `docs/manual-testing.md`.
 
 ## Decisions
 - **Media Foundation called directly** (owner's choice): it is part of Windows, so there is no new dependency. NAudio would decode M4A and MP3 with the same Media Foundation.
 - **A Swedish error for AIFF and CAF on Windows** (owner's choice): Media Foundation has no handler for either on the owner's Windows 11 machine, and both are mainly Mac formats.
 - **The converter is chosen with E10-1's other parts,** replacing the error E10-1 gives in the meantime.
 - **Test clips are generated tones,** small and free of rights, committed to the test project, as the tests use no network.
+
+- **The file is opened as a file, not by address,** so that `%` and `#` in a name are not read as parts of a URL.
+- **Opening a file can block,** e.g. on a network share that does not answer, and Media Foundation cannot be interrupted there. So the conversion runs on a thread of its own, which is left behind when it does not end within a second of Esc, Ctrl+C or the time limit.
+- **Paths over 259 characters** are marked as long ones for Media Foundation, as .NET does for its own calls.
+- **Each converter says which formats it takes,** and the path rules are chosen with the converter in `Platform`.
+- **A recorder test that failed now and then on Windows** (`ASideOnAFasterClock_…`, E8-2) now runs the writer itself instead of sleeping. Its sleeps and the writer's ended on the same system ticks, so the writer could run between the two sides every time. What it asserts is unchanged.
 
 ## Open Questions
 - None.

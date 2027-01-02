@@ -12,8 +12,7 @@ public sealed class AfconvertConverter(string program = AfconvertConverter.Progr
 {
     public const string Program = "/usr/bin/afconvert";
 
-    // Long enough for a 20-minute clip on a slow Mac.
-    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(2);
+    public IReadOnlyList<string> Extensions { get; } = [".m4a", ".aac", ".mp3", ".aif", ".aiff", ".caf"];
 
     public void ConvertToWav(string source, string destination, int sampleRate, CancellationToken cancellation)
     {
@@ -37,7 +36,7 @@ public sealed class AfconvertConverter(string program = AfconvertConverter.Progr
             using Process process = Process.Start(start) ?? throw new ImportFailedException($"{program} kunde inte startas.");
             Task<string> error = process.StandardError.ReadToEndAsync(CancellationToken.None);
             using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            limit.CancelAfter(Timeout);
+            limit.CancelAfter(ConversionLimit.Time);
             try
             {
                 process.WaitForExitAsync(limit.Token).GetAwaiter().GetResult();
@@ -46,7 +45,7 @@ public sealed class AfconvertConverter(string program = AfconvertConverter.Progr
             {
                 Stop(process);
                 cancellation.ThrowIfCancellationRequested();
-                throw new ImportFailedException("Konverteringen tog för lång tid och avbröts.");
+                throw new ImportFailedException(ConversionLimit.Message);
             }
 
             if (process.ExitCode != 0)

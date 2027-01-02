@@ -24,6 +24,7 @@ public class PlatformTests
             Path.Combine(Folder(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "solid-backup", "usersettings.json"),
             platform.UserSettingsPath);
         Assert.IsType<AfconvertConverter>(platform.Converter);
+        Assert.Equal("a b", platform.ParseClipPath(@"a\ b"));
     }
 
     [Fact]
@@ -39,6 +40,8 @@ public class PlatformTests
         Assert.Equal(
             Path.Combine(Folder(Environment.SpecialFolder.ApplicationData), "solid-backup", "usersettings.json"),
             platform.UserSettingsPath);
+        Assert.IsType<MediaFoundationConverter>(platform.Converter);
+        Assert.Equal(@"C:\a b", platform.ParseClipPath(@"C:\a b"));
     }
 
     [Fact]

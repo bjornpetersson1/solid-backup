@@ -94,9 +94,10 @@ public class SessionRecorderTests
     public void ASideOnAFasterClock_IsKeptWithinAFewBuffersOfTheOther()
     {
         KeptStream stream = new();
-        SessionRecorder recorder = new(stream, SampleRate, BufferSize);
+        SessionRecorder recorder = new(stream, SampleRate, BufferSize, background: false);
 
-        // The input delivers 1 % more than the output, in real-time pieces the writer keeps up with.
+        // The input delivers 1 % more than the output, and the writer runs after each round. On a thread of its own it
+        // could wake between the two sides every time, as sleeps end on the same ticks on Windows, and see a false lead.
         int input = 0;
         int output = 0;
         for (int round = 0; round < 40; round++)
@@ -107,7 +108,7 @@ public class SessionRecorderTests
             Feed(recorder.OnOutput, 100, buffer => Numbered(outputFrom + buffer));
             input += 101;
             output += 100;
-            Thread.Sleep(60);
+            recorder.Drain();
         }
 
         recorder.Stop();

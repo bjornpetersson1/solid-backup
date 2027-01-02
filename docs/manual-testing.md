@@ -81,3 +81,5 @@ The owner's feedback from the E6 playtest, checked live in headphones from the m
 4. **Speakers, on Windows (E10-1):** with the built-in speakers the warning is shown and monitoring is off. Start live mode with monitoring in the headphones and pull them out: the microphone is not heard in the speakers.
 5. **The microphone, on Windows (E10-1):** turn off one of the three switches in Settings → Privacy & security → Microphone and start live mode: the app says so in Swedish and how to allow it. Turn it on again.
 6. **On the Mac (E10-1):** live mode, the speaker warning and monitoring work as before, and your settings are still there.
+7. **Import, on Windows (E10-2):** in the menu choose Importera klipp and drag an M4A, such as a voice memo with spaces or Swedish letters in its name, into the terminal. Run it and listen: the clip is on the left and the chords on the right. Try an MP3 too. Start a long clip and press Esc while it loads, then again with Ctrl+C: the import is cancelled and the app goes on.
+8. **Import, on the Mac (E10-2):** import a voice memo by dragging it in from Finder: it works as before.

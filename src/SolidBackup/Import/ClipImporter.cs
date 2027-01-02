@@ -8,7 +8,7 @@ public sealed record ImportedClip(string Name, WavAudio Audio);
 
 /// <summary>
 /// Loads an audio file to accompany (E8-4). A WAV at a rate the app runs at is read directly at that rate, stereo
-/// averaged to mono; a WAV at another rate, and the formats macOS can read, are converted to a temporary WAV at the
+/// averaged to mono; a WAV at another rate, and the formats the converter takes, are converted to a temporary WAV at the
 /// app's rate first. Every failure is an <see cref="ImportFailedException"/> with a Swedish message.
 /// </summary>
 public static class ClipImporter
@@ -18,8 +18,8 @@ public static class ClipImporter
 
     private const string WavExtension = ".wav";
 
-    // The extensions converted with an IAudioConverter.
-    private static readonly string[] ConvertedExtensions = [".m4a", ".aac", ".mp3", ".aif", ".aiff", ".caf"];
+    // Formats the app imports on macOS but that Windows has no decoder for, by extension.
+    private static readonly Dictionary<string, string> MacOSFormats = new() { [".aif"] = "AIFF", [".aiff"] = "AIFF", [".caf"] = "CAF" };
 
     /// <exception cref="ImportFailedException">The file is missing, of a kind not supported, unreadable, empty or too long.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellation"/> stopped a conversion.</exception>
@@ -35,9 +35,8 @@ public static class ClipImporter
         {
             WavExtension when AtTheAppsRate(Info(path)) => Read(path, path),
             WavExtension => Convert(path, sampleRate, converter, cancellation),
-            _ when ConvertedExtensions.Contains(extension) => Convert(path, sampleRate, converter, cancellation),
-            _ => throw new ImportFailedException(
-                $"Filtypen {(extension.Length == 0 ? "utan ändelse" : extension)} stöds inte; importera WAV, {string.Join(", ", ConvertedExtensions)}."),
+            _ when converter.Extensions.Contains(extension) => Convert(path, sampleRate, converter, cancellation),
+            _ => throw new ImportFailedException($"{NotSupported(extension)}; importera WAV, {string.Join(", ", converter.Extensions)}."),
         };
         if (audio.Samples.Length == 0)
         {
@@ -52,12 +51,12 @@ public static class ClipImporter
     /// Whether loading <paramref name="path"/> converts it, which can take a while: any format but WAV, and WAV at a
     /// rate the app does not run at. A file that cannot be looked at is left to <see cref="Load"/> to report.
     /// </summary>
-    public static bool Converts(string path)
+    public static bool Converts(string path, IAudioConverter converter)
     {
         string extension = Path.GetExtension(path).ToLowerInvariant();
         if (extension != WavExtension)
         {
-            return ConvertedExtensions.Contains(extension);
+            return converter.Extensions.Contains(extension);
         }
 
         try
@@ -68,6 +67,13 @@ public static class ClipImporter
         {
             return false;
         }
+    }
+
+    private static string NotSupported(string extension)
+    {
+        return MacOSFormats.TryGetValue(extension, out string? format)
+            ? $"{format}-filer ({extension}) kan inte importeras på Windows"
+            : $"Filtypen {(extension.Length == 0 ? "utan ändelse" : extension)} stöds inte";
     }
 
     // A WAV at a rate the app runs at is read as it is; any other is converted.
