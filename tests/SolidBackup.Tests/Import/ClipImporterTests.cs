@@ -90,6 +90,34 @@ public sealed class ClipImporterTests : IDisposable
         AssertFails(Write("utan", [1]), "utan ändelse");
     }
 
+    [Theory]
+    [InlineData(".aif", "AIFF")]
+    [InlineData(".AIFF", "AIFF")]
+    [InlineData(".caf", "CAF")]
+    public void AFormatWindowsCannotRead_IsASwedishErrorThatNamesIt_AndThoseThatWork(string extension, string format)
+    {
+        string path = Write("klipp" + extension, [1]);
+        MediaFoundationConverter windows = new();
+
+        ImportFailedException exception = Assert.Throws<ImportFailedException>(() => ClipImporter.Load(path, 48_000, windows));
+
+        Assert.Equal($"{format}-filer ({extension.ToLowerInvariant()}) kan inte importeras på Windows; importera WAV, .m4a, .aac, .mp3.", exception.Message);
+        Assert.False(ClipImporter.Converts(path, windows));
+        Assert.True(ClipImporter.Converts(path, new AfconvertConverter()));
+    }
+
+    [Fact]
+    public void AnUnknownExtension_ListsOnlyTheFormatsOfTheSystem()
+    {
+        string path = Write("klipp.flac", [1]);
+
+        string windows = Assert.Throws<ImportFailedException>(() => ClipImporter.Load(path, 48_000, new MediaFoundationConverter())).Message;
+        string macOS = Assert.Throws<ImportFailedException>(() => ClipImporter.Load(path, 48_000, new AfconvertConverter())).Message;
+
+        Assert.EndsWith("importera WAV, .m4a, .aac, .mp3.", windows);
+        Assert.EndsWith("importera WAV, .m4a, .aac, .mp3, .aif, .aiff, .caf.", macOS);
+    }
+
     [Fact]
     public void AWavWithThreeChannelsOrAnUnsupportedEncoding_IsASwedishError()
     {
@@ -223,6 +251,8 @@ public sealed class AfconvertFactAttribute : FactAttribute
 public sealed class FakeConverter : IAudioConverter
 {
     public const string FailureMessage = "Filen kunde inte konverteras (testfel).";
+
+    public IReadOnlyList<string> Extensions { get; init; } = new AfconvertConverter().Extensions;
 
     public bool Fails { get; init; }
 

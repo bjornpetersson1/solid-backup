@@ -14,10 +14,11 @@ namespace SolidBackup.Cli;
 /// the saved ones (and never saved), and the clip goes through the same chain as live mode. The result is saved as a
 /// recording, clip left and chords right, and can be heard at once with the recordings' player.
 /// </summary>
+/// <param name="parsePath">Reads a path as the system's terminals paste it (<see cref="ClipPath"/>).</param>
 /// <param name="now">The local time a result is named after.</param>
 /// <param name="pollInterval">How often rendering looks at Esc and redraws its progress; 50 ms when not given.</param>
 public sealed class ImportMenu(
-    IAnsiConsole console, IAudioConverter converter, RecordingsMenu recordings, Func<DateTime> now, TimeSpan? pollInterval = null)
+    IAnsiConsole console, IAudioConverter converter, Func<string, string> parsePath, RecordingsMenu recordings, Func<DateTime> now, TimeSpan? pollInterval = null)
 {
     public const string RunChoice = "Kör";
     public const string CancelChoice = "Avbryt";
@@ -56,7 +57,7 @@ public sealed class ImportMenu(
 
         using CancellationTokenSource interrupt = new();
         using IDisposable ctrlC = StopKeys.CancelOnCtrlC(interrupt);
-        Import(ClipPath.Parse(typed), saved, interrupt.Token);
+        Import(parsePath(typed), saved, interrupt.Token);
     }
 
     private void Import(string path, AppSettings saved, CancellationToken interrupt)
@@ -65,7 +66,7 @@ public sealed class ImportMenu(
         try
         {
             // Only a conversion takes long enough to need a progress line and Esc; a WAV at the app's rate is read at once.
-            clip = ClipImporter.Converts(path)
+            clip = ClipImporter.Converts(path, converter)
                 ? Work(_ => LoadingText, (_, cancellation) => ClipImporter.Load(path, saved.SampleRate, converter, cancellation), interrupt)
                 : ClipImporter.Load(path, saved.SampleRate, converter);
         }
