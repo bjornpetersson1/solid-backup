@@ -142,9 +142,9 @@ A path can be typed, or pasted by dragging the file into the terminal, with the 
 | Shared, 48 kHz | 22.0 | 22.0 | 79 |
 | Shared, 44.1 kHz (converted by Windows) | 22.1 | 23.5 | 81 |
 
-**Dropouts.** PortAudio never reports overflows or underflows for WASAPI, not even when a callback stalls for 150 ms. The app therefore counts them itself from the callbacks' times: a stream that stays behind the clock has lost audio, and an output whose callback comes later than the device has sound for has run dry. Several within about half a second count as one.
+**Dropouts.** PortAudio never reports overflows or underflows for WASAPI, not even when a callback stalls for 150 ms. The app therefore counts them itself from the callbacks' times: a stream that stays behind the clock has lost audio, and an output whose callback comes later than the device has sound for has run dry. Several within about half a second count as one. On the laptop above, with other programs running, exclusive mode gave none in some runs and about one per 40 to 90 seconds in others: Windows then called the output 6 to 7 ms after the last time, while the device holds about 4 ms. Whether that can be heard is a manual check.
 
-**Monitoring.** Windows hands over sound a period at a time, the device's own in exclusive mode (3 ms on the laptop above) and 10 ms in shared, so the monitored input waits two or three periods longer than on macOS.
+**Monitoring.** Windows hands over sound a period at a time, the device's own in exclusive mode (3 ms on the laptop above) and 10 ms in shared, so the monitored input waits two or three periods longer than on macOS. In pass-through it waits 10 to 20 ms longer.
 
 **Speakers and headphones.** An output on the computer's own audio counts as the built-in speakers unless Windows says it is headphones, a headset or digital. On the laptop above the headphone jack is a device of its own. Where Windows shows the jack and the speakers as one device, monitoring stays off, as the app cannot tell which is playing.
 

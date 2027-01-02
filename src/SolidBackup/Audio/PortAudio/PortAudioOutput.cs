@@ -18,7 +18,7 @@ public sealed class PortAudioOutput(AudioDeviceInfo device, AudioHost host, int 
 
     private readonly int _channels = PortAudioStreams.OutputChannels(device);
 
-    private readonly HandOverBuffer _handOver = new(sampleRate, bufferSize);
+    private readonly HandOverBuffer _handOver = new(sampleRate, bufferSize, StreamModes.BurstMs(host, default));
     private readonly float[] _mono = new float[bufferSize];
     private readonly StallCounter? _stalls = PortAudioStreams.Stalls(host, sampleRate);
     private PaStream? _stream;

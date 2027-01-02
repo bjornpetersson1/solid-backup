@@ -59,7 +59,7 @@ The start menu becomes short: the actions, and one item that leads to a settings
 - **Esc in the main menu does nothing** (owner's choice): one Esc too many on the way back never quits the app.
 - **Esc inside a setting's question is unchanged** (owner's choice): the issue asks for Esc in the submenus only.
 - **The table's row order is unchanged** (default): the main menu keeps today's order.
-- **Checks on Windows** (finding): this issue is built on a Windows machine, where 37 of the 1244 tests already fail on an untouched `develop` (Unix file modes, file locking and paths; the tests for recordings, import and unreadable files). The criterion there is that no other test fails; the whole suite must be green in CI (Ubuntu) on the PR.
+- **Checks on Windows** (finding): this issue is built on a Windows machine, where 37 of the 1244 tests already fail on an untouched `develop` (Unix file modes, file locking and paths; the tests for recordings, import and unreadable files). The criterion there is that no other test fails; the whole suite must be green in CI (Ubuntu) on the PR. Since E10-1 they pass on Windows too.
 - **Three classes** (implementation): `MainMenu` keeps the actions and Ctrl+C, `SettingsMenu` is the settings page with its submenus and saving, and `MenuDevices` holds the device list and the speaker check that both show. The values in the tables come from one place per setting (`SettingPrompts.MusicText`, `SettingsMenu`).
 - **Esc is the prompts' own cancel result** (implementation): Spectre.Console's `AddCancelResult`, already in the installed version; no new dependency.
 

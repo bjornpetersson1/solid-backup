@@ -93,12 +93,14 @@ Live mode works on Windows as well as on macOS: the right devices with low laten
 - **The other-system message only where audio is used:** the file-based commands need no system-specific part.
 - **The app counts dropouts itself on Windows** (found while implementing): PortAudio never reports an overflow or underflow for WASAPI, tried with a callback stalled for 150 ms, so the dashboard would always have shown 0 and criterion 12 would have said nothing. `StallCounter` counts them from the callbacks' times; macOS keeps PortAudio's own counts.
 - **Room for bursts in monitoring** (found while implementing): in shared mode the sound comes 10 ms at a time, and E8-1's jitter buffer, made for CoreAudio, left about 100 gaps a second. On Windows it keeps one to two periods more waiting (a period is 10 ms in shared mode; in exclusive it is the device's own, taken from the latency the streams report, about 3 to 4 ms on the owner's machine), since the two sides' periods slide past each other as the clocks drift. On macOS it is unchanged.
-- **The converter on Windows is still `afconvert` in this issue:** it is missing there, which gives the existing Swedish error. E10-2 replaces it.
+- **Room for bursts in pass-through too** (found in the release check): its hand-over buffer lost a buffer about every fourth second in exclusive mode, so on Windows it keeps 10 to 20 ms more waiting. On macOS it is unchanged.
+- **The converter on Windows is still `afconvert` in this issue:** it is missing there, which gives the existing Swedish error. Superseded by E10-2, which replaced it.
 - **The microphone message describes Windows's switches instead of quoting them,** as their exact Swedish labels could not be confirmed.
 - **Folders that cannot be read or written are made with access rules in the tests on Windows,** so none of the 37 tests had to be skipped there.
 - **A stream that goes quiet counts as a dropout:** when the callbacks stop for half a second, e.g. as the device is unplugged, the dashboard shows it instead of 0.
 - **Outputs with the same name:** they count as the built-in speakers if any of them is, as the name does not tell which one plays.
 - **No background garbage collection in the test project:** such a collection counts the unused rest of a thread's allocation block as allocated (shown with a loop that allocates nothing), which now and then failed the tests for 0 bytes per callback. The tests themselves are unchanged.
+- **`dotnet format` is tried again in the Windows job** (found in the release check) when it says that it cannot find the dotnet CLI: its own version check has a race, which failed two of seven runs. Anything else it finds fails the job at once.
 - **UTF-8 output on Windows:** its terminals start in an older code page that lacks characters such as → in the app's texts.
 
 ## Open Questions
