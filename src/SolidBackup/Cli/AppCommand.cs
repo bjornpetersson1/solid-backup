@@ -4,11 +4,11 @@ using System.CommandLine.Invocation;
 using System.Reflection;
 
 using SolidBackup.Accompaniment;
+using SolidBackup.Audio;
 using SolidBackup.Audio.Devices;
-using SolidBackup.Audio.MacOS;
 using SolidBackup.Audio.PortAudio;
 using SolidBackup.Configuration;
-using SolidBackup.Import;
+using SolidBackup.Platforms;
 
 using Spectre.Console;
 
@@ -25,12 +25,14 @@ public static class AppCommand
     /// message and exit code 1, instead of System.CommandLine's English text or a stack trace.
     /// </summary>
     /// <param name="createMenu">Builds the menu shown without arguments; the real devices and settings when null.</param>
+    /// <param name="platform">The parts for the operating system; the one the app runs on when null.</param>
     public static int Run(
-        string[] args, Func<IAnsiConsole> createConsole, InvocationConfiguration? configuration = null, Func<IAnsiConsole, MainMenu>? createMenu = null)
+        string[] args, Func<IAnsiConsole> createConsole, InvocationConfiguration? configuration = null, Func<IAnsiConsole, MainMenu>? createMenu = null,
+        Platform? platform = null)
     {
         configuration ??= new InvocationConfiguration();
         configuration.EnableDefaultExceptionHandler = false;
-        ParseResult parseResult = Create(createConsole, createMenu).Parse(args);
+        ParseResult parseResult = Create(createConsole, createMenu, platform).Parse(args);
         if (parseResult.Errors.Count > 0)
         {
             configuration.Error.WriteLine($"{ParseErrorMessage(parseResult)} {HelpHint}");
@@ -48,9 +50,12 @@ public static class AppCommand
         }
     }
 
-    public static RootCommand Create(Func<IAnsiConsole> createConsole, Func<IAnsiConsole, MainMenu>? createMenu = null)
+    public static RootCommand Create(Func<IAnsiConsole> createConsole, Func<IAnsiConsole, MainMenu>? createMenu = null, Platform? platform = null)
     {
-        createMenu ??= CreateMenu;
+        Platform parts = platform ?? Platform.Current;
+        Func<AppSettings, IAudioDevices> openDevices = DevicesOpener(parts);
+        Func<AppSettings, IAudioPlayback> openPlayback = PlaybackOpener(parts);
+        createMenu ??= console => CreateMenu(console, parts);
         RootCommand root = new(Description);
         root.Options.OfType<HelpOption>().Single().Description = "Visa hjälp och användning.";
         VersionOption versionOption = root.Options.OfType<VersionOption>().Single();
@@ -175,11 +180,19 @@ public static class AppCommand
             new(renderOption, [soundOption, chordsOption, chordMsOption, patternOption, bpmOption, timeSignatureOption]),
             new(playOption, [soundOption, chordsOption, chordMsOption, outputOption, patternOption, bpmOption, timeSignatureOption]),
         ];
+        Option[] fileCommands = [harmonizeOption, accompanyOption, renderOption];
         root.SetAction(parseResult =>
         {
             if (CheckOptions(parseResult, modes, accompanyOption, renderOption) is { } problem)
             {
                 parseResult.InvocationConfiguration.Error.WriteLine($"{problem} {HelpHint}");
+                return 1;
+            }
+
+            // The other commands only read and write files, so they run on any system.
+            if (!parts.IsSupported && !fileCommands.Any(option => Given(parseResult, option)))
+            {
+                parseResult.InvocationConfiguration.Error.WriteLine(Platform.UnsupportedMessage);
                 return 1;
             }
 
@@ -192,41 +205,41 @@ public static class AppCommand
             if (parseResult.GetValue(accompanyOption) is { } recording && parseResult.GetValue(renderOption) is { } accompanied)
             {
                 AccompanyOptions options = new(overrides, parseResult.GetValue(noVoiceOption));
-                return new AccompanyCommand(createConsole(), LoadSettings).Run(recording, accompanied, options);
+                return new AccompanyCommand(createConsole(), () => LoadSettings(parts)).Run(recording, accompanied, options);
             }
 
             string? chords = parseResult.GetValue(chordsOption);
             int? chordMs = parseResult.GetValue(chordMsOption);
             Func<SettingsLoadResult> loadSettings =
-                () => WithDevices(LoadSettings(), parseResult.GetValue(inputOption), parseResult.GetValue(outputOption));
+                () => WithDevices(LoadSettings(parts), parseResult.GetValue(inputOption), parseResult.GetValue(outputOption));
             if (parseResult.GetValue(renderOption) is { } renderPath)
             {
-                return new SynthCommand(createConsole(), loadSettings, PortAudioPlayback.Open, CreatePreflight()).Render(renderPath, sound, chords, chordMs, rhythm);
+                return new SynthCommand(createConsole(), loadSettings, openPlayback, CreatePreflight(parts)).Render(renderPath, sound, chords, chordMs, rhythm);
             }
 
             if (parseResult.GetValue(playOption))
             {
-                return new SynthCommand(createConsole(), loadSettings, PortAudioPlayback.Open, CreatePreflight()).Play(sound, chords, chordMs, rhythm);
+                return new SynthCommand(createConsole(), loadSettings, openPlayback, CreatePreflight(parts)).Play(sound, chords, chordMs, rhythm);
             }
 
             if (parseResult.GetValue(harmonizeOption) is { } harmonizePath)
             {
-                return new HarmonizeCommand(createConsole(), LoadSettings).Run(harmonizePath, style, key, mode, rhythm);
+                return new HarmonizeCommand(createConsole(), () => LoadSettings(parts)).Run(harmonizePath, style, key, mode, rhythm);
             }
 
             if (parseResult.GetValue(liveOption))
             {
-                return new LiveCommand(createConsole(), loadSettings, PortAudioDevices.Open, CreatePreflight())
+                return new LiveCommand(createConsole(), loadSettings, openDevices, CreatePreflight(parts))
                     .Run(overrides, record: parseResult.GetValue(recordOption));
             }
 
             if (parseResult.GetValue(devicesOption))
             {
-                return new DeviceListCommand(createConsole(), loadSettings, PortAudioSession.Open, CreatePreflight()).Run();
+                return new DeviceListCommand(createConsole(), loadSettings, () => PortAudioSession.Open(parts.AudioHost), CreatePreflight(parts)).Run();
             }
 
             return parseResult.GetValue(passThroughOption)
-                ? new PassThroughCommand(createConsole(), loadSettings, PortAudioDevices.Open, CreatePreflight()).Run(record: parseResult.GetValue(recordOption))
+                ? new PassThroughCommand(createConsole(), loadSettings, openDevices, CreatePreflight(parts)).Run(record: parseResult.GetValue(recordOption))
                 : createMenu(createConsole()).Run();
         });
         return root;
@@ -289,31 +302,38 @@ public static class AppCommand
         return loaded with { Settings = settings };
     }
 
-    private static MainMenu CreateMenu(IAnsiConsole console)
+    private static MainMenu CreateMenu(IAnsiConsole console, Platform parts)
     {
-        AudioPreflight preflight = CreatePreflight();
-        LiveCommand live = new(console, LoadSettings, PortAudioDevices.Open, preflight, returnsToMenu: true);
-        RecordingsMenu recordings = new(console, PortAudioPlayback.Open);
-        ImportMenu imports = new(console, new AfconvertConverter(), recordings, () => DateTime.Now);
-        return new MainMenu(console, CreateStore(), PortAudioSession.Open, preflight, settings => live.Play(settings, settings.RecordOn), recordings.Run, imports.Run);
+        AudioPreflight preflight = CreatePreflight(parts);
+        LiveCommand live = new(console, () => LoadSettings(parts), DevicesOpener(parts), preflight, returnsToMenu: true);
+        RecordingsMenu recordings = new(console, PlaybackOpener(parts));
+        ImportMenu imports = new(console, parts.Converter, parts.ParseClipPath, recordings, () => DateTime.Now);
+        return new MainMenu(console, CreateStore(parts), () => PortAudioSession.Open(parts.AudioHost), preflight, settings => live.Play(settings, settings.RecordOn), recordings.Run, imports.Run);
     }
 
-    private static SettingsLoadResult LoadSettings()
+    private static Func<AppSettings, IAudioDevices> DevicesOpener(Platform parts)
     {
-        return CreateStore().Load();
+        return settings => PortAudioDevices.Open(settings, parts.AudioHost);
     }
 
-    private static SettingsStore CreateStore()
+    private static Func<AppSettings, IAudioPlayback> PlaybackOpener(Platform parts)
     {
-        return new SettingsStore(SettingsStore.BundledDefaultsPath, SettingsStore.DefaultUserSettingsPath);
+        return settings => PortAudioPlayback.Open(settings, parts.AudioHost);
     }
 
-    private static AudioPreflight CreatePreflight()
+    private static SettingsLoadResult LoadSettings(Platform parts)
     {
-        return new AudioPreflight(
-            new AvFoundationPermissionSource(),
-            new CoreAudioRouteSource(),
-            AudioPreflight.TerminalName(Environment.GetEnvironmentVariable("TERM_PROGRAM")));
+        return CreateStore(parts).Load();
+    }
+
+    private static SettingsStore CreateStore(Platform parts)
+    {
+        return new SettingsStore(SettingsStore.BundledDefaultsPath, parts.UserSettingsPath);
+    }
+
+    private static AudioPreflight CreatePreflight(Platform parts)
+    {
+        return new AudioPreflight(parts.Permission, parts.Routes, parts.MicrophoneTexts);
     }
 
     private static string ParseErrorMessage(ParseResult parseResult)

@@ -40,11 +40,17 @@ public sealed class InputMonitor
     private readonly FillWindow _window;
     private readonly float _gain;
     private readonly int _bufferSize;
+    private readonly int _sampleRate;
     private readonly long _lowMargin;
     private readonly long _targetMargin;
     private readonly long _highMargin;
     private readonly long _startFill;
     private readonly long _startMost;
+
+    // The two sides' bursts slide past each other as the clocks drift, and each time the least that waits changes by a
+    // whole burst. So a burst more than the target is aimed at, to be lost without the input running dry; it is filled
+    // up again once more than half of it is gone, and a burst too much is allowed, as jitter can bring it and take it back.
+    private long _burst;
 
     // The input's thread counts overflows, once per stall; the output's thread owns the rest.
     private long _overflows;
@@ -56,9 +62,12 @@ public sealed class InputMonitor
     private int _fadeDone;
     private long _repeatedAt = -1;
 
-    public InputMonitor(int bufferSize, int levelPercent, int sampleRate)
+    /// <param name="burstMs">The most sound the callbacks may bring at once (<see cref="IAudioDevices.BurstMs"/>).</param>
+    public InputMonitor(int bufferSize, int levelPercent, int sampleRate, double burstMs = 0)
     {
+        _sampleRate = sampleRate;
         _bufferSize = bufferSize;
+        _burst = Duration.WholeBuffers(burstMs, sampleRate, bufferSize);
         _gain = levelPercent / 100f;
         _lowMargin = Duration.Samples(LowMarginMs, sampleRate);
         _targetMargin = Duration.Samples(TargetMarginMs, sampleRate);
@@ -68,7 +77,7 @@ public sealed class InputMonitor
         // Started at the peak of a burst, the oldest input would wait too long until the first correction.
         _startMost = Math.Max(MaxDelay(bufferSize, sampleRate) - _highMargin, _startFill);
         int crossfade = Crossfade.Length(sampleRate);
-        _ring = new SplicingRing((int)Math.Max(bufferSize * RingBuffers, 4 * (bufferSize + _highMargin + crossfade)), crossfade);
+        _ring = new SplicingRing((int)Math.Max(bufferSize * RingBuffers, 4 * (bufferSize + _highMargin + crossfade + _burst)), crossfade);
         _window = new FillWindow((int)Duration.Samples(WindowMs, sampleRate));
     }
 
@@ -107,9 +116,15 @@ public sealed class InputMonitor
     }
 
     /// <summary>A monitor for the settings, or null when live mode does not monitor (<see cref="Monitors"/>).</summary>
-    public static InputMonitor? FromSettings(AppSettings settings, bool outputSafe)
+    public static InputMonitor? FromSettings(AppSettings settings, bool outputSafe, double burstMs = 0)
     {
-        return Monitors(settings, outputSafe) ? new InputMonitor(settings.BufferSize, settings.MonitorLevelPercent, settings.SampleRate) : null;
+        return Monitors(settings, outputSafe) ? new InputMonitor(settings.BufferSize, settings.MonitorLevelPercent, settings.SampleRate, burstMs) : null;
+    }
+
+    /// <summary>From any thread: how much sound the callbacks bring at once, at most what the monitor was made for.</summary>
+    public void ExpectBursts(double burstMs)
+    {
+        Volatile.Write(ref _burst, Duration.WholeBuffers(burstMs, _sampleRate, _bufferSize));
     }
 
     /// <summary>
@@ -134,11 +149,12 @@ public sealed class InputMonitor
     public void MixInto(Span<float> output, bool fadeOut = false)
     {
         long written = _ring.Written;
+        long burst = Volatile.Read(ref _burst);
         if (_ring.Waiting(written) > _ring.Capacity)
         {
             // The output stalled and the input overwrote what was to be played (an overflow): fade out what was
             // playing, then start again from the latest input.
-            _ring.Leave(written, _startFill);
+            _ring.Leave(written, _startFill + (2 * burst));
             _state = _state == State.Playing ? State.FadingOut : State.Waiting;
             _fadeDone = 0;
         }
@@ -146,19 +162,19 @@ public sealed class InputMonitor
         long waiting = _ring.Waiting(written);
         if (_state == State.Waiting)
         {
-            if (waiting < _startFill)
+            if (waiting < _startFill + (2 * burst))
             {
                 return;
             }
 
-            _ring.Leave(written, Math.Min(waiting, _startMost));
+            _ring.Leave(written, Math.Min(waiting, _startMost + (2 * burst)));
             waiting = _ring.Waiting(written);
             Start();
         }
 
         if (_state == State.Playing)
         {
-            Keep(written, waiting, output.Length);
+            Keep(written, waiting, output.Length, burst);
         }
 
         for (int i = 0; i < output.Length; i++)
@@ -185,7 +201,7 @@ public sealed class InputMonitor
 
     // Before a read: repeats a little when the input is late, fades out when it has run dry, and at the end of each
     // window corrects a fill outside the band.
-    private void Keep(long written, long waiting, int length)
+    private void Keep(long written, long waiting, int length, long burst)
     {
         if (waiting < length)
         {
@@ -196,7 +212,7 @@ public sealed class InputMonitor
                 return;
             }
 
-            Correct(waiting - (_bufferSize + _lowMargin), written);
+            Correct(waiting - (_bufferSize + _lowMargin + burst), written);
             _repeatedAt = written;
             return;
         }
@@ -204,9 +220,9 @@ public sealed class InputMonitor
         if (_window.Add(waiting, length, out long least) && !_ring.Splicing)
         {
             long spare = least - _bufferSize;
-            if (spare < _lowMargin || spare > _highMargin)
+            if (spare < _lowMargin + (burst / 2) || spare > _highMargin + (burst * 5 / 2))
             {
-                Correct(spare - _targetMargin, written);
+                Correct(spare - _targetMargin - burst, written);
             }
         }
     }

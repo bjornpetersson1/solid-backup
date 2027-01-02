@@ -11,4 +11,22 @@ internal static class TestConsoles
         console.Profile.Width = 400;
         return console;
     }
+
+    /// <summary>Moves down from where the prompt starts and picks that item.</summary>
+    public static void Choose(TestConsole console, int down = 0)
+    {
+        foreach (int _ in Enumerable.Range(0, down))
+        {
+            console.Input.PushKey(ConsoleKey.DownArrow);
+        }
+
+        console.Input.PushKey(ConsoleKey.Enter);
+    }
+
+    /// <summary>Leaves a settings submenu, where an answered question leads, and then the settings page, with Esc.</summary>
+    public static void Leave(TestConsole console)
+    {
+        console.Input.PushKey(ConsoleKey.Escape);
+        console.Input.PushKey(ConsoleKey.Escape);
+    }
 }

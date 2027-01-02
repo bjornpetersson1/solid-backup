@@ -1,6 +1,6 @@
 # solid-backup
 
-Experimental .NET console app for macOS: it listens to a microphone (built-in or connected), detects the pitch and level of a single melody line, and plays chords in response through its own simple synthesizer, with under about 50 ms latency. It is part accompanist and part instrument. The app measures itself against numeric targets for pitch accuracy, latency and dropouts. The requirements live in `Constitution/Requirements-and-goal.md`; every piece of work is a GitHub issue on the project board "solid-backup".
+Experimental .NET console app for macOS and Windows: it listens to a microphone (built-in or connected), detects the pitch and level of a single melody line, and plays chords in response through its own simple synthesizer, with under about 50 ms latency. It is part accompanist and part instrument. The app measures itself against numeric targets for pitch accuracy, latency and dropouts. The requirements live in `Constitution/Requirements-and-goal.md`; every piece of work is a GitHub issue on the project board "solid-backup".
 
 ## Language
 
@@ -52,7 +52,7 @@ When an epic is done and `develop` is ready for `main`, run `/release-check <rel
 The canonical checks are run from the repo root (the same steps as CI in `.github/workflows/ci.yml`, added in E1-1):
 
 ```bash
-dotnet format --verify-no-changes && dotnet build -warnaserror && dotnet test
+dotnet format SolidBackup.sln --verify-no-changes && dotnet build -warnaserror && dotnet test
 ```
 
 - Tests run without audio hardware and without network access: audio comes from generated tones and the WAV corpus through `IAudioInput`, and goes to an in-memory `IAudioOutput`.
@@ -62,7 +62,7 @@ dotnet format --verify-no-changes && dotnet build -warnaserror && dotnet test
 
 ## Constraints from the requirements
 
-- .NET 8, C#, macOS only. Audio through PortAudio (CoreAudio). Everything runs locally; no network calls, no hosted services.
+- .NET 8, C#, macOS and Windows; what differs between them is chosen in `Platform` (E10-1). Audio through PortAudio (CoreAudio on macOS, WASAPI on Windows). Everything runs locally; no network calls, no hosted services.
 - Audio goes through two interfaces, `IAudioInput` and `IAudioOutput`.
 - The audio callback never allocates, locks or does I/O; the dashboard reads a snapshot through a lock-free hand-over.
 - Pitch detection, level analysis, harmony and synthesis are pure, deterministic and buffer based.

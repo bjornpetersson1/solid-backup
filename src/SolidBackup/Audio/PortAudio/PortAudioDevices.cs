@@ -10,15 +10,19 @@ namespace SolidBackup.Audio.PortAudio;
 public sealed class PortAudioDevices : IAudioDevices
 {
     private readonly PortAudioSession _session;
+    private readonly AudioHost _host;
+    private readonly string _inputDeviceName;
     private readonly PortAudioInput _input;
     private readonly PortAudioOutput _output;
 
-    private PortAudioDevices(PortAudioSession session, AudioDeviceInfo inputDevice, AudioDeviceInfo outputDevice, AppSettings settings)
+    private PortAudioDevices(PortAudioSession session, AudioDeviceInfo inputDevice, AudioDeviceInfo outputDevice, AudioHost host, AppSettings settings)
     {
         _session = session;
+        _host = host;
+        _inputDeviceName = inputDevice.Name;
         OutputDeviceName = outputDevice.Name;
-        _input = new PortAudioInput(inputDevice, settings.SampleRate, settings.BufferSize);
-        _output = new PortAudioOutput(outputDevice, settings.SampleRate, settings.BufferSize);
+        _input = new PortAudioInput(inputDevice, host, settings.SampleRate, settings.BufferSize);
+        _output = new PortAudioOutput(outputDevice, host, settings.SampleRate, settings.BufferSize);
     }
 
     public IAudioInput Input => _input;
@@ -26,6 +30,13 @@ public sealed class PortAudioDevices : IAudioDevices
     public IAudioOutput Output => _output;
 
     public string OutputDeviceName { get; }
+
+    public double BurstMs => StreamModes.BurstMs(_host, Latency);
+
+    public IReadOnlyList<string> SharedDeviceNames =>
+        [.. new[] { (Shared: _input.FellBackToShared, Name: _inputDeviceName), (Shared: _output.FellBackToShared, Name: OutputDeviceName) }
+            .Where(device => device.Shared)
+            .Select(device => device.Name)];
 
     public AudioCounters Counters => new(
         _input.InputOverflows,
@@ -37,14 +48,14 @@ public sealed class PortAudioDevices : IAudioDevices
     public ReportedLatency Latency => new(_input.LatencyMs, _output.LatencyMs);
 
     /// <summary>Opens PortAudio and chooses the devices named in the settings (empty means the system default).</summary>
-    public static PortAudioDevices Open(AppSettings settings)
+    public static PortAudioDevices Open(AppSettings settings, AudioHost host)
     {
-        PortAudioSession session = PortAudioSession.Open();
+        PortAudioSession session = PortAudioSession.Open(host);
         try
         {
             AudioDeviceInfo input = DeviceSelector.Select(session.Devices, settings.InputDevice, AudioDirection.Input);
             AudioDeviceInfo output = DeviceSelector.Select(session.Devices, settings.OutputDevice, AudioDirection.Output);
-            return new PortAudioDevices(session, input, output, settings);
+            return new PortAudioDevices(session, input, output, host, settings);
         }
         catch
         {

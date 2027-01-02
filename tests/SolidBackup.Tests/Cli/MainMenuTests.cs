@@ -6,23 +6,27 @@ using SolidBackup.Tests.Audio.Devices;
 
 using Spectre.Console.Testing;
 
+using static SolidBackup.Tests.Cli.TestConsoles;
+
 namespace SolidBackup.Tests.Cli;
 
 public sealed class MainMenuTests : IDisposable
 {
-    // Where each item is in the menu.
+    private const string Input = SettingsMenu.InputChoice;
+    private const string Output = SettingsMenu.OutputChoice;
+    private const string Key = SettingPrompts.KeyChoice;
+    private const string Style = SettingPrompts.StyleChoice;
+    private const string Sound = SettingPrompts.SoundChoice;
+    private const string Rhythm = SettingPrompts.RhythmChoice;
+    private const string ChordChanges = SettingPrompts.ChordChangesChoice;
+    private const string Features = SettingPrompts.FeaturesChoice;
+    private const string Autoplay = SettingPrompts.AutoplayChoice;
+    private const string Monitor = SettingsMenu.MonitorChoice;
+    private const string Recording = SettingsMenu.RecordingChoice;
+
+    // Where each item is in the main menu.
     private static readonly int Start = Item(MainMenu.StartChoice);
-    private static readonly int Input = Item("Ingång");
-    private static readonly int Output = Item("Utgång");
-    private static readonly int Key = Item("Tonart");
-    private static readonly int Style = Item("Stil");
-    private static readonly int Sound = Item("Ljud");
-    private static readonly int Rhythm = Item("Rytm");
-    private static readonly int ChordChanges = Item("Ackordbyten");
-    private static readonly int Features = Item("Nivåfunktioner");
-    private static readonly int Autoplay = Item("Autospel");
-    private static readonly int Monitor = Item("Medhörning");
-    private static readonly int Recording = Item("Inspelning");
+    private static readonly int Settings = Item(MainMenu.SettingsChoice);
     private static readonly int Quit = Item(MainMenu.QuitChoice);
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "solid-backup-tests", Guid.NewGuid().ToString("N"));
@@ -39,7 +43,7 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void Quit_ShowsTitleTableAndChoicesAndReturnsZero()
     {
-        TestConsole console = TestConsoles.Wide();
+        TestConsole console = Wide();
         Choose(console, Quit);
 
         int exitCode = Menu(console).Run();
@@ -59,7 +63,7 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void StartIsPreselected_AndTheMenuComesBackAfterLiveMode()
     {
-        TestConsole console = TestConsoles.Wide();
+        TestConsole console = Wide();
         console.Input.PushKey(ConsoleKey.Enter);
         Choose(console, Quit);
 
@@ -70,9 +74,29 @@ public sealed class MainMenuTests : IDisposable
     }
 
     [Fact]
+    public void TheMainMenu_HasOnlyTheActionsAndTheSettingsPage()
+    {
+        Assert.Equal(["Starta live", "Inspelningar", "Importera klipp", "Inställningar", "Avsluta"], MainMenu.Choices);
+    }
+
+    [Fact]
+    public void EscInTheMainMenu_DoesNothing()
+    {
+        TestConsole console = Wide();
+        console.Input.PushKey(ConsoleKey.Escape);
+        Choose(console, Start);
+        Choose(console, Quit);
+
+        int exitCode = Menu(console).Run();
+
+        Assert.Equal(0, exitCode);
+        Assert.Single(_started);
+    }
+
+    [Fact]
     public void EveryChoice_ReachesLiveMode()
     {
-        TestConsole console = TestConsoles.Wide();
+        TestConsole console = Wide();
         ChangeEverything(console);
         Choose(console, Start);
         Choose(console, Quit);
@@ -87,15 +111,16 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void TheChoices_AreRememberedByTheNextMenu()
     {
-        TestConsole first = TestConsoles.Wide();
+        TestConsole first = Wide();
         ChangeEverything(first);
         Choose(first, Quit);
         Menu(first).Run();
 
         // The next start shows the choices and preselects them: Enter on the style keeps Blues.
-        TestConsole next = TestConsoles.Wide();
-        Choose(next, Style);
+        TestConsole next = Wide();
+        Open(next, Style);
         next.Input.PushKey(ConsoleKey.Enter);
+        Leave(next);
         Choose(next, Start);
         Choose(next, Quit);
         Menu(next).Run();
@@ -115,12 +140,13 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void ATempoOutOfRange_IsAskedAgainInSwedish()
     {
-        TestConsole console = TestConsoles.Wide();
-        Choose(console, Rhythm);
+        TestConsole console = Wide();
+        Open(console, Rhythm);
         console.Input.PushKey(ConsoleKey.Enter);
         console.Input.PushTextWithEnter("300");
         console.Input.PushTextWithEnter("100");
         console.Input.PushKey(ConsoleKey.Enter);
+        Leave(console);
         Choose(console, Start);
         Choose(console, Quit);
 
@@ -133,12 +159,13 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void AMonitorLevelOutOfRange_IsAskedAgainInSwedish()
     {
-        TestConsole console = TestConsoles.Wide();
-        Choose(console, Monitor);
+        TestConsole console = Wide();
+        Open(console, Monitor);
         console.Input.PushKey(ConsoleKey.UpArrow);
         console.Input.PushKey(ConsoleKey.Enter);
         console.Input.PushTextWithEnter("150");
         console.Input.PushTextWithEnter("40");
+        Leave(console);
         Choose(console, Start);
         Choose(console, Quit);
 
@@ -151,11 +178,12 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void MonitoringWithTheBuiltInSpeakers_IsNotedNextToTheSpeakerWarning()
     {
-        TestConsole console = TestConsoles.Wide();
-        Choose(console, Monitor);
+        TestConsole console = Wide();
+        Open(console, Monitor);
         console.Input.PushKey(ConsoleKey.UpArrow);
         console.Input.PushKey(ConsoleKey.Enter);
         console.Input.PushTextWithEnter("70");
+        Leave(console);
         Choose(console, Quit);
 
         Menu(console, TestPreflight.Create(routes: new FakeRoutes(TestPreflight.Speakers))).Run();
@@ -167,11 +195,12 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void MonitoringWithAnOutputWhoseRouteCannotBeRead_IsNotedAsOff()
     {
-        TestConsole console = TestConsoles.Wide();
-        Choose(console, Monitor);
+        TestConsole console = Wide();
+        Open(console, Monitor);
         console.Input.PushKey(ConsoleKey.UpArrow);
         console.Input.PushKey(ConsoleKey.Enter);
         console.Input.PushTextWithEnter("70");
+        Leave(console);
         Choose(console, Quit);
 
         Menu(console, TestPreflight.Create(routes: new FakeRoutes((OutputRoute?)null))).Run();
@@ -182,14 +211,16 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void AutoKey_AsksForNoMode()
     {
-        TestConsole console = TestConsoles.Wide();
-        Choose(console, Key);
+        TestConsole console = Wide();
+        Open(console, Key);
         console.Input.PushKey(ConsoleKey.DownArrow);
         console.Input.PushKey(ConsoleKey.Enter);
         Choose(console); // Ionian
-        Choose(console, Key);
+        Leave(console);
+        Open(console, Key);
         console.Input.PushKey(ConsoleKey.UpArrow);
         console.Input.PushKey(ConsoleKey.Enter);
+        Leave(console);
         Choose(console, Start);
         Choose(console, Quit);
 
@@ -202,8 +233,8 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void NoFeatures_IsAChoice()
     {
-        TestConsole console = TestConsoles.Wide();
-        Choose(console, Features);
+        TestConsole console = Wide();
+        Open(console, Features);
         foreach (int _ in Enumerable.Range(0, 4))
         {
             console.Input.PushKey(ConsoleKey.Spacebar);
@@ -211,6 +242,7 @@ public sealed class MainMenuTests : IDisposable
         }
 
         console.Input.PushKey(ConsoleKey.Enter);
+        Leave(console);
         Choose(console, Start);
         Choose(console, Quit);
 
@@ -224,7 +256,7 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void BuiltInSpeakers_AreWarnedAbout()
     {
-        TestConsole console = TestConsoles.Wide();
+        TestConsole console = Wide();
         Choose(console, Quit);
         Store().Save(TestSettings.Default with { OutputDevice = TestDevices.Speakers.Name });
 
@@ -236,7 +268,7 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void ASavedDeviceThatIsGone_IsShownAsMissing()
     {
-        TestConsole console = TestConsoles.Wide();
+        TestConsole console = Wide();
         Choose(console, Quit);
         Store().Save(TestSettings.Default with { InputDevice = "Gammal mikrofon" });
 
@@ -251,9 +283,10 @@ public sealed class MainMenuTests : IDisposable
         // A file where the settings folder should be, so the folder cannot be created.
         Directory.CreateDirectory(_folder);
         File.WriteAllText(Path.Combine(_folder, "nested"), "");
-        TestConsole console = TestConsoles.Wide();
-        Choose(console, Sound);
+        TestConsole console = Wide();
+        Open(console, Sound);
         Choose(console, 2); // Pad, Organ, Pluck
+        Leave(console);
         Choose(console, Start);
         Choose(console, Quit);
 
@@ -266,7 +299,7 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void DevicesThatCannotBeListed_LeaveTheMenuWorking()
     {
-        TestConsole console = TestConsoles.Wide();
+        TestConsole console = Wide();
         Choose(console, Quit);
 
         int exitCode = new MainMenu(console, Store(), () => throw new AudioDeviceException("PortAudio kunde inte läsa enheterna."), TestPreflight.Create(), StartLive, NoRecordings, NoImport).Run();
@@ -278,7 +311,7 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void CtrlCInLiveMode_QuitsTheAppOnceLiveModeHasClosed()
     {
-        TestConsole console = TestConsoles.Wide();
+        TestConsole console = Wide();
         console.Input.PushKey(ConsoleKey.Enter);
 
         // Live mode returns once its audio is closed, saying Ctrl+C stopped it; no Avsluta is needed.
@@ -290,7 +323,7 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void ALiveModeError_ShowsTheMenuAgain()
     {
-        TestConsole console = TestConsoles.Wide();
+        TestConsole console = Wide();
         console.Input.PushKey(ConsoleKey.Enter);
         Choose(console, Quit);
         int runs = 0;
@@ -304,13 +337,13 @@ public sealed class MainMenuTests : IDisposable
 
         Assert.Equal(0, exitCode);
         Assert.Equal(1, runs);
-        Assert.Equal(2, console.Output.Split("Inställning").Length - 1);
+        Assert.Equal(2, console.Output.Split("│ Ingång").Length - 1);
     }
 
     [Fact]
     public void CtrlCInLiveMode_KeepsLiveModesExitCode()
     {
-        TestConsole console = TestConsoles.Wide();
+        TestConsole console = Wide();
         console.Input.PushKey(ConsoleKey.Enter);
 
         // A recording that could not be saved is not reported as success.
@@ -322,7 +355,7 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void ADefaultOutputThatBecameTheSpeakersDuringLiveMode_IsWarnedAboutAfterwards()
     {
-        TestConsole console = TestConsoles.Wide();
+        TestConsole console = Wide();
         console.Input.PushKey(ConsoleKey.Enter);
         Choose(console, Quit);
         AudioDeviceInfo speakersAsDefault = TestDevices.Speakers with { IsDefaultOutput = true };
@@ -344,10 +377,11 @@ public sealed class MainMenuTests : IDisposable
     [Fact]
     public void ASavedDeviceNameInAnotherCase_StartsOnItsDevice()
     {
-        TestConsole console = TestConsoles.Wide();
+        TestConsole console = Wide();
         Store().Save(TestSettings.Default with { InputDevice = "usb audio" });
-        Choose(console, Input);
+        Open(console, Input);
         Choose(console);
+        Leave(console);
         Choose(console, Start);
         Choose(console, Quit);
 
@@ -391,48 +425,57 @@ public sealed class MainMenuTests : IDisposable
     // Each prompt starts on the current value, so every step moves from the defaults.
     private static void ChangeEverything(TestConsole console)
     {
-        Choose(console, Input);
+        Open(console, Input);
         Choose(console, 2); // "", Microphone, USB Audio
-        Choose(console, Output);
+        Leave(console);
+        Open(console, Output);
         Choose(console, 2); // "", USB Audio, Externa hörlurar, Högtalare
-        Choose(console, Key);
+        Leave(console);
+        Open(console, Key);
         Choose(console, 3); // auto, C, Db, D
         Choose(console, 1); // Ionian, Dorian
-        Choose(console, Style);
+        Leave(console);
+        Open(console, Style);
         Choose(console, 5); // Church, Campfire, Drone, Pop, Modal, Blues
-        Choose(console, Sound);
+        Leave(console);
+        Open(console, Sound);
         Choose(console, 1); // Pad, Organ
-        Choose(console, Rhythm);
+        Leave(console);
+        Open(console, Rhythm);
         Choose(console, 2); // Held, Arpeggio, Strum
         console.Input.PushTextWithEnter("120");
         Choose(console, 1); // 4/4, 3/4
-        Choose(console, ChordChanges);
+        Leave(console);
+        Open(console, ChordChanges);
         Choose(console, 1); // Off, 1, 2, Beat
         Choose(console, 1); // Low, Medium, High
-        Choose(console, Features);
+        Leave(console);
+        Open(console, Features);
         console.Input.PushKey(ConsoleKey.Spacebar); // gate off
         console.Input.PushKey(ConsoleKey.Enter);
-        Choose(console, Autoplay);
+        Leave(console);
+        Open(console, Autoplay);
         console.Input.PushKey(ConsoleKey.UpArrow); // på, [av]
         console.Input.PushKey(ConsoleKey.Enter);
-        Choose(console, Monitor);
+        Leave(console);
+        Open(console, Monitor);
         console.Input.PushKey(ConsoleKey.UpArrow); // på, [av]
         console.Input.PushKey(ConsoleKey.Enter);
         console.Input.PushTextWithEnter("35");
-        Choose(console, Recording);
+        Leave(console);
+        Open(console, Recording);
         console.Input.PushKey(ConsoleKey.UpArrow); // på, [av]
         console.Input.PushKey(ConsoleKey.Enter);
+        Leave(console);
     }
 
-    // Moves down from where the prompt starts and picks that item.
-    private static void Choose(TestConsole console, int down = 0)
+    // From the main menu to a setting's question: Inställningar, its submenu, the setting.
+    private static void Open(TestConsole console, string setting)
     {
-        foreach (int _ in Enumerable.Range(0, down))
-        {
-            console.Input.PushKey(ConsoleKey.DownArrow);
-        }
-
-        console.Input.PushKey(ConsoleKey.Enter);
+        int group = SettingsMenu.Groups.ToList().FindIndex(group => group.Settings.Contains(setting));
+        Choose(console, Settings);
+        Choose(console, group);
+        Choose(console, SettingsMenu.Groups[group].Settings.ToList().IndexOf(setting));
     }
 
     private SettingsStore Store()

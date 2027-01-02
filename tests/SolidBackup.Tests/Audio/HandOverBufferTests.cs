@@ -106,6 +106,39 @@ public class HandOverBufferTests
         Assert.Equal(0, _handOver.Underruns);
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(10)]
+    public void BurstsInStep_AsWindowsGives_LeaveNoGaps_WithRoomForThem(double periodMs)
+    {
+        HandOverBuffer handOver = new(SampleRate, BufferSize, burstMs: 10);
+        Random random = new(1);
+
+        // Each period both sides get its whole buffers at once, in an order that changes as either is a little late.
+        double framesPerPeriod = periodMs * SampleRate / 1000;
+        for (int period = 1; period * periodMs < 60_000; period++)
+        {
+            int buffers = (int)(period * framesPerPeriod / BufferSize) - (int)((period - 1) * framesPerPeriod / BufferSize);
+            bool inputFirst = random.Next(2) == 0;
+            foreach (bool isInput in new[] { inputFirst, !inputFirst })
+            {
+                for (int i = 0; i < buffers; i++)
+                {
+                    if (isInput)
+                    {
+                        handOver.Write(Filled(1));
+                    }
+                    else
+                    {
+                        handOver.Read(_read);
+                    }
+                }
+            }
+        }
+
+        Assert.Equal(0, handOver.Underruns);
+    }
+
     [Fact]
     public void Write_WhenFull_DropsInputAndCountsOverrun()
     {

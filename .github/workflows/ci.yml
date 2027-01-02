@@ -17,6 +17,30 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet restore
-      - run: dotnet format --verify-no-changes --no-restore
+      - run: dotnet format SolidBackup.sln --verify-no-changes --no-restore
       - run: dotnet build -warnaserror --no-restore
       - run: dotnet test --no-build
+      - run: dotnet run -- --version
+
+  build-and-test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore
+      # dotnet format asks `dotnet --version` first, and gives up when that ends before its answer is read, which
+      # happens now and then on Windows. Only that is tried again; anything else it finds fails the job at once.
+      - name: dotnet format
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if output=$(dotnet format SolidBackup.sln --verify-no-changes --no-restore 2>&1); then exit 0; fi
+            echo "$output"
+            grep -q "Unable to locate dotnet CLI" <<< "$output" || exit 1
+          done
+          exit 1
+      - run: dotnet build -warnaserror --no-restore
+      - run: dotnet test --no-build
+      - run: dotnet run -- --version

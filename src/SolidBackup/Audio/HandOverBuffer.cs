@@ -1,5 +1,7 @@
 using System.Numerics;
 
+using SolidBackup.Analysis;
+
 namespace SolidBackup.Audio;
 
 /// <summary>
@@ -15,6 +17,7 @@ public sealed class HandOverBuffer : IAudioRenderer
     private readonly float[] _ring;
     private readonly int _mask;
     private readonly int _driftWindowReads;
+    private readonly int _spare;
     private long _written;
     private long _read;
     private long _overruns;
@@ -24,11 +27,16 @@ public sealed class HandOverBuffer : IAudioRenderer
     private int _windowReads;
     private bool _primed;
 
-    public HandOverBuffer(int sampleRate, int bufferSize)
+    /// <param name="burstMs">
+    /// How much sound the callbacks bring at once (<see cref="IAudioDevices.BurstMs"/>): so much more is kept waiting, as
+    /// the two sides' bursts slide past each other.
+    /// </param>
+    public HandOverBuffer(int sampleRate, int bufferSize, double burstMs = 0)
     {
         // Room for half a second, so a stalled output loses input only after a long stall.
         _ring = new float[BitOperations.RoundUpToPowerOf2((uint)Math.Max(sampleRate / 2, bufferSize * 8))];
         _mask = _ring.Length - 1;
+        _spare = (int)Duration.WholeBuffers(burstMs, sampleRate, bufferSize);
         _driftWindowReads = Math.Max(1, (int)(sampleRate * DriftWindowSeconds / bufferSize));
     }
 
@@ -41,7 +49,7 @@ public sealed class HandOverBuffer : IAudioRenderer
     /// </summary>
     public long Underruns => Interlocked.Read(ref _underruns);
 
-    /// <summary>Times a persistent backlog was dropped to keep the delay at one buffer.</summary>
+    /// <summary>Times a persistent backlog was dropped to keep the delay at one buffer and the room for bursts.</summary>
     public long DriftCorrections => Interlocked.Read(ref _driftCorrections);
 
     /// <summary>Empties the hand-over for a new run; call it only while neither side is running.</summary>
@@ -80,7 +88,10 @@ public sealed class HandOverBuffer : IAudioRenderer
         long writtenUpTo = Volatile.Read(ref _written);
         long readAt = _read;
         readAt += DriftExcess(writtenUpTo - readAt, destination.Length);
-        if (writtenUpTo - readAt < destination.Length)
+
+        // It starts with one burst to read and one in reserve; which of them it starts in is not known.
+        int needed = _primed ? destination.Length : destination.Length + (2 * _spare);
+        if (writtenUpTo - readAt < needed)
         {
             if (_primed)
             {
@@ -108,7 +119,7 @@ public sealed class HandOverBuffer : IAudioRenderer
             return 0;
         }
 
-        long excess = _windowMinimum - frames;
+        long excess = _windowMinimum - frames - _spare;
         _windowMinimum = long.MaxValue;
         _windowReads = 0;
         if (excess <= 0)

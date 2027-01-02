@@ -29,4 +29,4 @@ Then go through the changed files once more against this list and fix what you f
 
 ## 3. Check and report
 
-Run `dotnet format` and `dotnet build -warnaserror` once at the end, plus the tests for the code you changed (`dotnet test --filter <class or namespace>`). Do not run the full suite. Summarise in a few lines what you changed and why. Leave changes uncommitted.
+Run `dotnet format SolidBackup.sln` and `dotnet build -warnaserror` once at the end, plus the tests for the code you changed (`dotnet test --filter <class or namespace>`). Do not run the full suite. Summarise in a few lines what you changed and why. Leave changes uncommitted.

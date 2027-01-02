@@ -52,6 +52,21 @@ public class PassThroughCommandTests
     }
 
     [Fact]
+    public void ADeviceThatHadToBeShared_StartsAnyway_AndSaysSo()
+    {
+        TestConsole console = TestConsoles.Wide();
+        console.Input.PushKey(ConsoleKey.Escape);
+        FakeDevices devices = new() { SharedDeviceNames = ["Hörlurar (USB Audio)"] };
+
+        int exitCode = Command(console, _ => devices).Run();
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains(
+            "Hörlurar (USB Audio) kunde inte öppnas för bara den här appen, så den delas med andra program och latensen blir högre.",
+            console.Output);
+    }
+
+    [Fact]
     public void Summary_NamesEveryCountInSwedish()
     {
         Assert.Equal(
@@ -127,7 +142,7 @@ public class PassThroughCommandTests
         int exitCode = Command(console, _ => new FakeDevices(), TestPreflight.Create(MicrophonePermission.NotDetermined)).Run();
 
         Assert.Equal(0, exitCode);
-        Assert.Contains(AudioPreflight.FirstUseNotice, console.Output);
+        Assert.Contains(MicrophoneTexts.MacOSFirstUse, console.Output);
         Assert.Contains(PassThroughCommand.RunningMessage, console.Output);
     }
 

@@ -26,7 +26,7 @@ public static class WavReader
 
     public static WavAudio Read(string path, WavChannel channel = WavChannel.Mixed)
     {
-        using FileStream stream = File.OpenRead(path);
+        using FileStream stream = OpenShared(path);
         return Read(stream, channel);
     }
 
@@ -38,7 +38,7 @@ public static class WavReader
     /// <summary>The file's format and length, without reading its audio.</summary>
     public static WavInfo ReadInfo(string path)
     {
-        using FileStream stream = File.OpenRead(path);
+        using FileStream stream = OpenShared(path);
         return ReadHeader(stream, (reader, format, size) => new WavInfo(format.SampleRate, format.Channels, DataBytes(reader.BaseStream, size) / format.BlockAlign));
     }
 
@@ -207,4 +207,10 @@ public static class WavReader
     }
 
     private sealed record WavFormat(ushort FormatTag, int Channels, int SampleRate, int BlockAlign, int BitsPerSample);
+
+    // A recording can be read while it is still being written; Windows refuses that unless the reader allows the writer.
+    private static FileStream OpenShared(string path)
+    {
+        return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+    }
 }

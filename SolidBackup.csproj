@@ -1,0 +1,28 @@
+<Project>
+
+  <!--
+    Only for `dotnet run` in the repo root: it builds the app in src/SolidBackup and starts it. It has the solution's
+    name, as MSBuild then takes the solution for `dotnet build` and `dotnet test`. It is not in the solution itself.
+    The SDK is imported explicitly, so the properties and the target below it replace the SDK's own.
+  -->
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <EnableDefaultItems>false</EnableDefaultItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="src/SolidBackup/SolidBackup.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+
+  <PropertyGroup>
+    <RunCommand>dotnet</RunCommand>
+    <RunArguments>exec "$(MSBuildThisFileDirectory)src/SolidBackup/bin/$(Configuration)/$(TargetFramework)/SolidBackup.dll"</RunArguments>
+  </PropertyGroup>
+
+  <Target Name="Build" DependsOnTargets="ResolveProjectReferences" />
+
+</Project>
