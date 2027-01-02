@@ -87,7 +87,7 @@ public sealed class MediaFoundationConverter(TimeSpan? limit = null) : IAudioCon
             {
                 stopped.ThrowIfCancellationRequested();
             }
-            while (MediaFoundation.ReadInto(reader, wav));
+            while (MediaFoundation.ReadInto(reader, sampleRate, wav));
         }
         finally
         {

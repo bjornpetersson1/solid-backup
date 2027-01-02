@@ -106,6 +106,28 @@ public sealed class MediaFoundationConverterTests : IDisposable
     }
 
     [MediaFoundationFact]
+    public void AFileThatChangesRate_IsASwedishError_RatherThanOutOfTune()
+    {
+        byte[] at44100 = File.ReadAllBytes(TestClips.Path("ton.aac"));
+
+        AssertFails("hopslagen.aac", [.. at44100, .. MarkedAs48000(at44100)], "byter samplingsfrekvens");
+    }
+
+    // The same frames with 48 kHz in each one's header (ADTS: 13 bits of length, and the rate's index before it).
+    private static byte[] MarkedAs48000(byte[] adts)
+    {
+        const int Index48000 = 3;
+        byte[] marked = [.. adts];
+        for (int frame = 0; frame + 7 <= marked.Length;)
+        {
+            marked[frame + 2] = (byte)((marked[frame + 2] & 0b1100_0011) | (Index48000 << 2));
+            frame += ((marked[frame + 3] & 0b11) << 11) | (marked[frame + 4] << 3) | (marked[frame + 5] >> 5);
+        }
+
+        return marked;
+    }
+
+    [MediaFoundationFact]
     public void ACancelledConversion_StopsAtOnce_AndLeavesNoFile()
     {
         string source = LongWav();

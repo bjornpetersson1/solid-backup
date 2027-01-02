@@ -8,8 +8,9 @@ namespace SolidBackup.Import;
 /// </summary>
 internal static unsafe class MediaFoundation
 {
-    /// <summary>The reader has come to the end of the stream.</summary>
-    public const uint EndOfStream = 0x2;
+    // What a read says besides its sample.
+    private const uint EndOfStream = 0x2;
+    private const uint FormatChanged = 0x20;
 
     private const uint Version = 0x00020070;
     private const uint StartupWithoutSockets = 1;
@@ -76,7 +77,9 @@ internal static unsafe class MediaFoundation
     }
 
     /// <summary>Writes the next piece of audio to <paramref name="destination"/>, and says whether there may be more.</summary>
-    public static bool ReadInto(nint reader, Stream destination)
+    /// <param name="sampleRate">The rate the reader was opened with.</param>
+    /// <exception cref="ImportFailedException">The file's audio changes rate, which the reader does not convert.</exception>
+    public static bool ReadInto(nint reader, int sampleRate, Stream destination)
     {
         uint flags;
         nint sample = 0;
@@ -85,6 +88,11 @@ internal static unsafe class MediaFoundation
         {
             Check(((delegate* unmanaged<nint, uint, uint, uint*, uint*, long*, nint*, int>)Method(reader, 9))(
                 reader, FirstAudioStream, 0, null, &flags, null, &sample));
+
+            if ((flags & FormatChanged) != 0 && CurrentRate(reader) != sampleRate)
+            {
+                throw new ImportFailedException("Filen kunde inte konverteras; ljudet byter samplingsfrekvens mitt i.");
+            }
 
             // No sample comes at the end, or where the stream has a hole.
             if (sample != 0)
@@ -133,6 +141,23 @@ internal static unsafe class MediaFoundation
         Set(format, BitsPerSample, 8 * BytesPerFrame);
         Set(format, BlockAlignment, BytesPerFrame);
         Set(format, BytesPerSecond, BytesPerFrame * sampleRate);
+    }
+
+    private static uint CurrentRate(nint reader)
+    {
+        nint format = 0;
+        try
+        {
+            Check(((delegate* unmanaged<nint, uint, nint*, int>)Method(reader, 6))(reader, FirstAudioStream, &format));
+            Guid key = SamplesPerSecond;
+            uint rate;
+            Check(((delegate* unmanaged<nint, Guid*, uint*, int>)Method(format, 7))(format, &key, &rate));
+            return rate;
+        }
+        finally
+        {
+            Release(format);
+        }
     }
 
     private static void Set(nint attributes, Guid key, uint value)

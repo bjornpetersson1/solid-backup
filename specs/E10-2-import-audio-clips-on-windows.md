@@ -4,7 +4,7 @@
 - **Labels:** `E10 Windows`
 - **Phase:** 10. Windows
 - **Depends on:** E10-1 (#95)
-- **Status:** Implemented — all criteria verified by tests (format, build with 0 warnings, 1362 tests passed on Windows, 2 skipped as they need macOS or a system without Media Foundation); Esc and Ctrl+C in a real terminal, dragging a file in, and the Mac are manual checks for the owner
+- **Status:** Implemented — all criteria verified by tests (format, build with 0 warnings, 1363 tests passed on Windows, 2 skipped as they need macOS or a system without Media Foundation); Esc and Ctrl+C in a real terminal, dragging a file in, and the Mac are manual checks for the owner
 
 ## Summary
 `Importera klipp` converts M4A, AAC, MP3 and WAV at other rates on Windows, with Windows's own decoder. AIFF and CAF give a clear Swedish error there.
@@ -59,6 +59,7 @@
 - **The file is opened as a file, not by address,** so that `%` and `#` in a name are not read as parts of a URL.
 - **Opening a file can block,** e.g. on a network share that does not answer, and Media Foundation cannot be interrupted there. So the conversion runs on a thread of its own, which is left behind when it does not end within a second of Esc, Ctrl+C or the time limit.
 - **Paths over 259 characters** are marked as long ones for Media Foundation, as .NET does for its own calls.
+- **A file whose audio changes sampling rate midway** (e.g. two AAC files joined) gives a Swedish error, as Media Foundation would otherwise hand over a part of it at the wrong pitch.
 - **Each converter says which formats it takes,** and the path rules are chosen with the converter in `Platform`.
 - **A recorder test that failed now and then on Windows** (`ASideOnAFasterClock_…`, E8-2) now runs the writer itself instead of sleeping. Its sleeps and the writer's ended on the same system ticks, so the writer could run between the two sides every time. What it asserts is unchanged.
 
